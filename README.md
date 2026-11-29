@@ -1,6 +1,6 @@
 # Iris — gradient workshop & shared library
 
-**v1.4.0** · live at <https://snicker02.github.io/Iris/>
+**v1.4.1** · live at <https://snicker02.github.io/Iris/>
 
 Iris builds, generates, analyses and exports gradients. It also keeps a **shared gradient library** that
 every app on snicker02.github.io can read. Save a gradient once, then pick it in Kyma, Catoptron, Campfire or any
@@ -102,6 +102,10 @@ interference, and gradient-mapping your own image. The preview also has repeat, 
 const g = await SnickerGradients.pick({ title: 'Palette', current: currentId }); // modal picker, or null
 if (g) SnickerGradients.texture(gl, g, paletteTex);   // 256×1 RGBA, LINEAR, CLAMP — WebGL1 and 2
 SnickerGradients.onChange(() => refreshMyPaletteMenu());
+const rec = await SnickerGradients.random();          // uniform over the whole library (1.2.0)
+const pal = SnickerGradients.rgb(rec);                // [[r,g,b], …] ×256, 0..255
+const [pickBtn, randomBtn] = SnickerGradients.buttons({ className: 'btn', onPick: rec => usePalette(SnickerGradients.rgb(rec)) });
+SnickerGradients.saveLut('My palette', pal);          // put an app's own palette into the library
 const [r, gr, b, a] = SnickerGradients.sample(g, 0.25);  // CPU side
 ```
 
@@ -151,6 +155,7 @@ no folder argument. The tests fail if `packs/iris-builtins.json` is out of sync.
 
 ## Changelog
 
+- **1.4.1** — shared client 1.2.0: `random()`, `rgb()`, `buttons()` and `saveLut()` helpers for apps.
 - **1.4.0** — 🎲 Random button (and R key) in the Library. It picks from the current collection and search.
 - **1.3.0** — 1,514 more gradients: Andreas, C-91 (5 packs), Cadmonia, Phraktalous' H.R. Giger and Tatasz (6 packs).
   UltraFractal `.ugr` / `.gradient` files are now rasterised straight from their index/colour pairs, with no
