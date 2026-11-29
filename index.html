@@ -6,14 +6,14 @@
   <title>Iris — gradient workshop &amp; library</title>
   <meta name="description" content="Iris: build, generate, analyse and export gradients. A shared gradient library for every snicker02 app.">
   <meta name="theme-color" content="#0b0d13">
-  <link rel="stylesheet" href="style.css?v=1.3.0">
+  <link rel="stylesheet" href="style.css?v=1.4.0">
   <!-- GoatCounter analytics (privacy-friendly, no cookies) -->
   <script data-goatcounter="https://snicker02.goatcounter.com/count"
           async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
   <header id="top">
-    <div class="brand"><span class="logo" aria-hidden="true"></span><b>Iris</b><span class="sub">gradient workshop</span><span class="ver">v1.3.0</span></div>
+    <div class="brand"><span class="logo" aria-hidden="true"></span><b>Iris</b><span class="sub">gradient workshop</span><span class="ver">v1.4.0</span></div>
     <input id="gName" type="text" spellcheck="false" aria-label="Gradient name" value="Untitled">
     <div class="acts">
       <button id="bUndo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
@@ -172,6 +172,7 @@
           <div class="libbar">
             <select id="libColl" aria-label="Collection"></select>
             <input id="libSearch" type="search" placeholder="Search name, tag or collection…" aria-label="Search library">
+            <button id="libRandom" type="button" title="Open a random gradient from what's listed (current collection and search) — R">🎲 Random</button>
           </div>
           <div id="libChips" class="chips"></div>
           <p class="note" id="libNote"></p>
@@ -244,15 +245,15 @@ SnickerGradients.texture(gl, g, myTex);   // 256×1 LUT
 // GLSL: SnickerGradients.GLSL → iris_lut(uLut, t)</pre>
         </div>
       </section>
-      <footer id="credit">Created with help from Claude AI · Iris v1.3.0 · MIT © Brad Stefanov (snicker02)</footer>
+      <footer id="credit">Created with help from Claude AI · Iris v1.4.0 · MIT © Brad Stefanov (snicker02)</footer>
     </aside>
   </main>
 
   <div id="toast" role="status" aria-live="polite"></div>
   <div id="dropMask"><b>Drop gradient files or an image</b></div>
 
-  <script src="shared/gradients.js?v=1.3.0"></script>
+  <script src="shared/gradients.js?v=1.4.0"></script>
   <script src="https://snicker02.github.io/shared/bridge.js" async id="shelfScript" onerror="window.__shelfFail = true"></script>
-  <script type="module" src="main.js?v=1.3.0"></script>
+  <script type="module" src="main.js?v=1.4.0"></script>
 </body>
 </html>

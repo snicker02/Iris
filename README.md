@@ -1,6 +1,6 @@
 # Iris — gradient workshop & shared library
 
-**v1.3.0** · live at <https://snicker02.github.io/Iris/>
+**v1.4.0** · live at <https://snicker02.github.io/Iris/>
 
 Iris builds, generates, analyses and exports gradients. It also keeps a **shared gradient library** that
 every app on snicker02.github.io can read. Save a gradient once, then pick it in Kyma, Catoptron, Campfire or any
@@ -63,7 +63,7 @@ Your own gradients sit alongside them. Starring a built-in saves a copy.
   (the classic flam3 / Apophysis set), Carr, Minerals, Jacco, Perlin & Simplex, MadFractalist, SGG, Jack's, Design
   palettes (Design Seeds, Kuler, Coolors, ColorSchemer, ColorBrewer), Sine palettes, and Miscellany A–L and M–Z
 
-Pick a collection from the dropdown, or choose **Everything** and search across all 6,475. Everything downloads all collections, about 6.5 MB, the first time you open it. Cards load as you scroll.
+Pick a collection from the dropdown, or choose **Everything** and search across all 6,475. **🎲 Random** (or the R key) opens a random gradient from whatever is listed: the chosen collection, narrowed by the search. Everything downloads all collections, about 6.5 MB, the first time you open it. Cards load as you scroll.
 Opening a collection gradient turns it into editable stops that reproduce the original exactly (±1/255). Very
 detailed gradients show their stops as thin ticks. Collections load only when opened, and every other app's picker
 can browse them too.
@@ -151,6 +151,7 @@ no folder argument. The tests fail if `packs/iris-builtins.json` is out of sync.
 
 ## Changelog
 
+- **1.4.0** — 🎲 Random button (and R key) in the Library. It picks from the current collection and search.
 - **1.3.0** — 1,514 more gradients: Andreas, C-91 (5 packs), Cadmonia, Phraktalous' H.R. Giger and Tatasz (6 packs).
   UltraFractal `.ugr` / `.gradient` files are now rasterised straight from their index/colour pairs, with no
   simplification. A new cross-collection duplicate pass removed 104 copies. Most were C-91, Tatasz and Lea Wiggins
