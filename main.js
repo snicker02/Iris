@@ -12,7 +12,7 @@ import { Preview, attachNav } from './ui/preview.js';
 import { BarEditor } from './ui/editor.js';
 import { setupTabs } from './ui/tabs.js';
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.4.1';
 const $ = id => document.getElementById(id);
 const SG = window.SnickerGradients;
 const COARSE = matchMedia('(pointer: coarse)').matches;
