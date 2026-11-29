@@ -1,4 +1,4 @@
-// Iris v1.3.0 — gradient workshop & shared library for snicker02.github.io
+// Iris v1.4.0 — gradient workshop & shared library for snicker02.github.io
 // © Brad Stefanov (snicker02) — MIT
 import {
   hex, parseColor, srgbToOklch, oklchToSrgb, maxChroma, simulateCVD, contrastRatio, rng, clamp01,
@@ -12,7 +12,7 @@ import { Preview, attachNav } from './ui/preview.js';
 import { BarEditor } from './ui/editor.js';
 import { setupTabs } from './ui/tabs.js';
 
-export const VERSION = '1.3.0';
+export const VERSION = '1.4.0';
 const $ = id => document.getElementById(id);
 const SG = window.SnickerGradients;
 const COARSE = matchMedia('(pointer: coarse)').matches;
@@ -488,17 +488,23 @@ function libCheck() {
   if (r.top < Math.min(innerHeight, g.bottom) + 500) { libMore(); libCheckSoon(); }
 }
 function libCheckSoon() { if (!libRaf) libRaf = requestAnimationFrame(libCheck); }
+// what the library lists: the chosen collection narrowed by the search box
+async function listedItems() {
+  const q = $('libSearch').value.trim().toLowerCase();
+  const all = await libItems(S.lib);
+  const list = q ? all.filter(i => i.name.toLowerCase().includes(q) || (i.tags || []).some(t => String(t).toLowerCase().includes(q)) || (i.cat || '').toLowerCase().includes(q)) : all;
+  return { all, list };
+}
 async function renderLibrary() {
   renderChips();
   const my = ++libToken;
-  const q = $('libSearch').value.trim().toLowerCase();
   if (S.lib === 'all' || S.lib.startsWith('pack:')) {
     const need = S.lib === 'all' ? PACKS.index.filter(p => !PACKS.data.has(p.slug)) : PACKS.index.filter(p => 'pack:' + p.slug === S.lib && !PACKS.data.has(p.slug));
     if (need.length) $('libNote').textContent = `Loading ${need.length === 1 ? need[0].name : need.length + ' collections'}…`;
   }
-  const all = await libItems(S.lib);
+  const { all, list } = await listedItems();
   if (my !== libToken) return;
-  libList = q ? all.filter(i => i.name.toLowerCase().includes(q) || (i.tags || []).some(t => String(t).toLowerCase().includes(q)) || (i.cat || '').toLowerCase().includes(q)) : all;
+  libList = list;
   const grid = $('libGrid');
   grid.textContent = ''; grid.scrollTop = 0; libShown = 0;
   const meta = S.lib.startsWith('pack:') ? PACKS.index.find(p => 'pack:' + p.slug === S.lib) : null;
@@ -537,7 +543,24 @@ function itemToGradient(i) {
   return fromLutBytes(rgb, i.name, [i.cat, i.author]);
 }
 let libQuiet = false;
+let libLastRandom = null;
+// random pick from exactly what the library is showing: the chosen collection, narrowed by the search
+async function randomFromLibrary() {
+  const b = $('libRandom');
+  b.disabled = true;
+  try {
+    const { list } = await listedItems();   // whole listing, not just the cards rendered so far
+    if (!list.length) { toast('Nothing listed to pick from'); return; }
+    let i = list[Math.floor(Math.random() * list.length)];
+    if (list.length > 1 && i.id === libLastRandom) i = list[(list.indexOf(i) + 1) % list.length];
+    libLastRandom = i.id;
+    if (i.kind === 'mine') load(fromRecord(i.rec), 'random', true);
+    else load(itemToGradient(i), 'random');
+    toast(`🎲 ${i.name}${i.kind === 'pack' ? ` — ${i.cat} · ${i.author}` : ''}`);
+  } finally { b.disabled = false; }
+}
 function wireLibrary() {
+  $('libRandom').addEventListener('click', randomFromLibrary);
   document.addEventListener('scroll', libCheckSoon, true);
   window.addEventListener('resize', libCheckSoon);
   $('libChips').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; S.lib = b.dataset.c; LS.set('iris.libFilter', S.lib); renderLibrary(); });
@@ -760,6 +783,7 @@ function wireKeys() {
     if (a && a.type === 'range') return;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteStop(); }
     else if (e.key === '[') $('sPrev').click();
+    else if ((e.key === 'r' || e.key === 'R') && !mod) randomFromLibrary();
     else if (e.key === ']') $('sNext').click();
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
