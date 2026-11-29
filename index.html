@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Iris — gradient workshop &amp; library</title>
+  <meta name="description" content="Iris: build, generate, analyse and export gradients. A shared gradient library for every snicker02 app.">
+  <meta name="theme-color" content="#0b0d13">
+  <link rel="stylesheet" href="style.css?v=1.3.0">
+  <!-- GoatCounter analytics (privacy-friendly, no cookies) -->
+  <script data-goatcounter="https://snicker02.goatcounter.com/count"
+          async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+  <header id="top">
+    <div class="brand"><span class="logo" aria-hidden="true"></span><b>Iris</b><span class="sub">gradient workshop</span><span class="ver">v1.3.0</span></div>
+    <input id="gName" type="text" spellcheck="false" aria-label="Gradient name" value="Untitled">
+    <div class="acts">
+      <button id="bUndo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+      <button id="bRedo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+      <button id="bSave" class="pri" title="Save to your shared library (Ctrl+S)">Save</button>
+      <button id="bFav" title="Favourite (shown first in every app's picker)" aria-label="Favourite">☆</button>
+      <button id="bShelf" title="Shared image shelf">⇄ Shelf</button>
+    </div>
+  </header>
+
+  <main id="app">
+    <div id="view">
+      <div id="stage">
+        <canvas id="gl"></canvas>
+        <div id="stageBar">
+          <select id="pMode" aria-label="Preview">
+            <option value="0">Bar</option>
+            <option value="1" selected>Mandelbrot</option>
+            <option value="2">Julia</option>
+            <option value="3">Warped noise</option>
+            <option value="4">Polar swirl</option>
+            <option value="5">Terrain</option>
+            <option value="6">Interference</option>
+            <option value="7">Image map</option>
+          </select>
+          <label class="mini" title="How many times the gradient repeats">×<input id="pCycles" type="number" min="0.1" max="64" step="0.1" value="1"></label>
+          <label class="mini chk" title="Ping-pong instead of wrap"><input id="pMirror" type="checkbox">mirror</label>
+          <label class="mini chk" title="Cycle the colours"><input id="pAnim" type="checkbox">cycle</label>
+          <label class="mini" title="Colour-vision simulation (preview + analysis only)">
+            <select id="pCvd" aria-label="Colour vision">
+              <option value="none">Normal vision</option>
+              <option value="deutan">Deuteranopia</option>
+              <option value="protan">Protanopia</option>
+              <option value="tritan">Tritanopia</option>
+              <option value="achroma">Greyscale</option>
+            </select>
+          </label>
+          <span class="hint" id="stageHint">drag · wheel · dbl-click reset</span>
+        </div>
+      </div>
+      <div id="editor" aria-label="Gradient stops">
+        <div class="barwrap"><canvas id="barCanvas"></canvas></div>
+        <div id="track"></div>
+        <div class="edHint" id="edHint">click to add a stop · drag to move · drag off to delete · double-click to pick colour</div>
+      </div>
+    </div>
+
+    <aside id="panel">
+      <!-- EDIT -->
+      <section class="sec" data-tab="edit">
+        <h2>Edit</h2>
+        <div class="group">
+          <div class="ghead"><b>Stop <span id="stopIdx">1</span>/<span id="stopCount">2</span></b>
+            <span class="sp"></span>
+            <button id="sPrev" class="sm" title="Previous stop" aria-label="Previous stop">◀</button>
+            <button id="sNext" class="sm" title="Next stop" aria-label="Next stop">▶</button>
+            <button id="sDup" class="sm" title="Duplicate stop">Dup</button>
+            <button id="sDel" class="sm danger" title="Delete stop (Del)">Del</button>
+          </div>
+          <div class="colorRow">
+            <input id="sColor" type="color" aria-label="Stop colour">
+            <input id="sHex" type="text" spellcheck="false" aria-label="Hex / CSS colour" placeholder="#rrggbb or oklch(…)">
+            <span id="sGamut" class="gamut" title="Clipped to sRGB"></span>
+          </div>
+          <div class="sl"><label>Position</label><input id="sPos" type="range" min="0" max="1" step="0.001"><output id="oPos"></output></div>
+          <div class="sl track3"><label>Lightness</label><input id="sL" type="range" min="0" max="1" step="0.001"><output id="oL"></output></div>
+          <div class="sl track3"><label>Chroma</label><input id="sC" type="range" min="0" max="0.37" step="0.001"><output id="oC"></output></div>
+          <div class="sl track3"><label>Hue</label><input id="sH" type="range" min="0" max="360" step="0.5"><output id="oH"></output></div>
+          <div class="sl track3"><label>Alpha</label><input id="sA" type="range" min="0" max="1" step="0.005"><output id="oA"></output></div>
+          <div class="sl"><label>Midpoint →</label><input id="sM" type="range" min="0.05" max="0.95" step="0.005"><output id="oM"></output></div>
+        </div>
+        <div class="group">
+          <div class="ghead"><b>Interpolation</b></div>
+          <div class="row2">
+            <label>Space<select id="gSpace">
+              <option value="oklab">OKLab (perceptual)</option>
+              <option value="oklch">OKLCH (hue path)</option>
+              <option value="linear">Linear RGB (light)</option>
+              <option value="srgb">sRGB (CSS classic)</option>
+              <option value="hsl">HSL (retro)</option>
+            </select></label>
+            <label>Hue path<select id="gHue">
+              <option value="shorter">shorter</option><option value="longer">longer</option>
+              <option value="increasing">increasing</option><option value="decreasing">decreasing</option>
+            </select></label>
+            <label>Curve<select id="gInterp">
+              <option value="linear">linear</option><option value="smooth">smoothstep</option>
+              <option value="spline">monotone spline</option><option value="step">step (hold)</option>
+            </select></label>
+          </div>
+          <div class="sl"><label>Posterize</label><input id="gBands" type="range" min="0" max="32" step="1"><output id="oBands"></output></div>
+        </div>
+        <div class="group">
+          <div class="ghead"><b>Transform</b></div>
+          <div class="btns">
+            <button data-op="reverse">Reverse</button>
+            <button data-op="distribute">Distribute</button>
+            <button data-op="mirror">Mirror</button>
+            <button data-op="loop">Make loop</button>
+            <button data-op="invert">Invert</button>
+            <button data-op="sortL">Sort by L</button>
+            <button data-op="evenStops" title="Move stops so spacing matches perceptual distance">Even out</button>
+            <button data-op="evenResample" title="Exact perceptually uniform re-sampling (24 stops)">Uniformize</button>
+          </div>
+          <div class="sl"><label>Shift</label><input id="tShift" type="range" min="-0.5" max="0.5" step="0.005" value="0"><output id="oShift">0</output></div>
+          <div class="sl"><label>Hue rotate</label><input id="tHue" type="range" min="-180" max="180" step="1" value="0"><output id="oTHue">0°</output></div>
+          <div class="sl"><label>Chroma ×</label><input id="tChroma" type="range" min="0" max="2" step="0.01" value="1"><output id="oTChroma">1</output></div>
+          <div class="sl"><label>Lightness ±</label><input id="tLight" type="range" min="-0.5" max="0.5" step="0.005" value="0"><output id="oTLight">0</output></div>
+          <div class="sl"><label>Contrast ×</label><input id="tContrast" type="range" min="0" max="2" step="0.01" value="1"><output id="oTContrast">1</output></div>
+          <div class="sl"><label>Simplify ΔE</label><input id="tSimp" type="range" min="0.002" max="0.08" step="0.001" value="0.01"><output id="oTSimp"></output></div>
+          <div class="btns"><button id="bSimplify">Simplify stops</button><button id="bResample">Resample to</button><input id="tResN" type="number" min="2" max="64" value="12" aria-label="Resample count"></div>
+        </div>
+      </section>
+
+      <!-- GENERATE -->
+      <section class="sec" data-tab="generate">
+        <h2>Generate</h2>
+        <div class="group">
+          <div class="row2"><label>Method<select id="genMethod"></select></label></div>
+          <p class="note" id="genHint"></p>
+          <div id="genParams"></div>
+          <div class="btns">
+            <button id="genRandom" class="pri">🎲 Randomize</button>
+            <button id="genVariations">Variations</button>
+            <label class="chk"><input id="genKeepName" type="checkbox"> keep name</label>
+          </div>
+          <div id="variations" class="vgrid"></div>
+        </div>
+        <div class="group">
+          <div class="ghead"><b>From an image</b></div>
+          <div class="btns">
+            <label class="btn">Choose image…<input id="imgFile" type="file" accept="image/*" hidden></label>
+            <button id="imgShelf">From Shelf</button>
+          </div>
+          <div class="imgbox"><img id="imgThumb" alt="" hidden><span id="imgNone" class="note">Drop or paste an image anywhere, or choose one.</span></div>
+          <div class="row2">
+            <label>Method<select id="imgMethod">
+              <option value="kmeans">Palette, dark → light</option>
+              <option value="kmeans-path">Palette, smoothest path</option>
+              <option value="kmeans-hue">Palette, by hue</option>
+              <option value="kmeans-weighted">Palette, weighted by area</option>
+              <option value="tones">Tonal map (avg colour per lightness)</option>
+              <option value="row">Left → right average</option>
+              <option value="column">Top → bottom average</option>
+            </select></label>
+          </div>
+          <div class="sl"><label>Colours</label><input id="imgN" type="range" min="2" max="16" step="1" value="7"><output id="oImgN">7</output></div>
+          <div class="btns"><button id="imgExtract" class="pri">Extract gradient</button><button id="imgReroll">Re-seed</button></div>
+        </div>
+      </section>
+
+      <!-- LIBRARY -->
+      <section class="sec" data-tab="library">
+        <h2>Library</h2>
+        <div class="group">
+          <div class="libbar">
+            <select id="libColl" aria-label="Collection"></select>
+            <input id="libSearch" type="search" placeholder="Search name, tag or collection…" aria-label="Search library">
+          </div>
+          <div id="libChips" class="chips"></div>
+          <p class="note" id="libNote"></p>
+          <div id="libGrid" class="lgrid"></div>
+        </div>
+        <div class="group">
+          <div class="ghead"><b>Your library</b><span class="sp"></span><span class="note" id="libCount"></span></div>
+          <p class="note">Saved gradients live in this browser and are shared with every snicker02 app that loads <code>shared/gradients.js</code>. Those apps' pickers also offer all the collections below.</p>
+          <p class="note">Gradient collections by <b>Lea Wiggins</b>, <b>RK</b>, <b>Jane</b> (Jane's Jux), <b>Andreas</b>, <b>C-91</b>, <b>Cadmonia</b>, <b>Phraktalous</b> (H.R. Giger) and <b>Tatasz</b>, converted from their UltraFractal / Apophysis / JWildfire releases, plus the <b>Visions of Chaos</b> palette library (Softology), which gathers palettes from many fractal artists and tools — including the classic flam3 / Apophysis set.</p>
+          <div class="btns">
+            <button id="libSaveCopy">Save as copy</button>
+            <button id="libDelete" class="danger">Delete current</button>
+            <button id="libExportJson">Export all (.json)</button>
+            <button id="libExportUgr">Export all (.ugr)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ANALYZE -->
+      <section class="sec" data-tab="analyze">
+        <h2>Analyze</h2>
+        <div class="group">
+          <canvas id="plot" height="200"></canvas>
+          <div class="legend"><span class="kL">Lightness</span><span class="kC">Chroma</span><span class="kS">Perceptual speed</span></div>
+          <dl id="stats" class="stats"></dl>
+          <p class="note">ΔE is measured in OKLab (≈0.02 per just-noticeable step). Uniformity 100% means every equal step in t looks equally different. Colour-vision simulation (preview bar) also applies here.</p>
+        </div>
+      </section>
+
+      <!-- EXPORT -->
+      <section class="sec" data-tab="export">
+        <h2>Export</h2>
+        <div class="group">
+          <div class="row2">
+            <label>Format<select id="exFormat"></select></label>
+            <label id="exNWrap">Samples<input id="exN" type="number" min="2" max="256" value="16"></label>
+            <label id="exCssWrap">CSS<select id="exCss"><option value="baked">baked stops (all browsers)</option><option value="modern">native "in oklab" (modern)</option></select></label>
+            <label id="exGlslWrap">GLSL<select id="exGlsl"><option value="oklab">OKLab mix in shader</option><option value="baked">sRGB mix</option><option value="cosine">cosine palette (fit)</option></select></label>
+            <label id="exWWrap">Width<select id="exW"><option>256</option><option selected>1024</option><option>2048</option><option>4096</option></select></label>
+            <label id="exHWrap">Height<select id="exH"><option>1</option><option>16</option><option selected>64</option><option>256</option></select></label>
+          </div>
+          <textarea id="exOut" spellcheck="false" readonly aria-label="Export output"></textarea>
+          <img id="exImg" alt="PNG preview" hidden>
+          <div class="btns">
+            <button id="exCopy" class="pri">Copy</button>
+            <button id="exDownload">Download</button>
+            <button id="exShelf" title="Put a PNG strip on the shared image shelf">PNG → Shelf</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- IMPORT -->
+      <section class="sec" data-tab="import">
+        <h2>Import</h2>
+        <div class="group">
+          <p class="note">Paste or drop: Iris JSON, CSS gradients, SVG, JWildfire / flam3 palettes (.flame XML), UltraFractal .ugr, Fractint .map, GIMP .ggr, Godot .tres, hex lists — or a gradient strip image. Files with many gradients go straight into your library.</p>
+          <textarea id="imText" spellcheck="false" placeholder="linear-gradient(90deg in oklch, #0d0887, #f0f921)" aria-label="Paste gradient text"></textarea>
+          <div class="btns">
+            <button id="imGo" class="pri">Import</button>
+            <label class="btn">Open files…<input id="imFile" type="file" multiple hidden accept=".json,.css,.svg,.flame,.xml,.ugr,.map,.ggr,.tres,.txt,.gpl,image/*"></label>
+          </div>
+          <p class="note" id="imMsg"></p>
+        </div>
+        <div class="group">
+          <div class="ghead"><b>Use your gradients in other apps</b></div>
+          <p class="note">Any app on snicker02.github.io can add one script and get a picker plus a ready WebGL texture:</p>
+          <pre class="code">&lt;script src="/shared/gradients.js"&gt;&lt;/script&gt;
+const g = await SnickerGradients.pick();
+SnickerGradients.texture(gl, g, myTex);   // 256×1 LUT
+// GLSL: SnickerGradients.GLSL → iris_lut(uLut, t)</pre>
+        </div>
+      </section>
+      <footer id="credit">Created with help from Claude AI · Iris v1.3.0 · MIT © Brad Stefanov (snicker02)</footer>
+    </aside>
+  </main>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="dropMask"><b>Drop gradient files or an image</b></div>
+
+  <script src="shared/gradients.js?v=1.3.0"></script>
+  <script src="https://snicker02.github.io/shared/bridge.js" async id="shelfScript" onerror="window.__shelfFail = true"></script>
+  <script type="module" src="main.js?v=1.3.0"></script>
+</body>
+</html>

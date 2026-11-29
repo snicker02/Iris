@@ -1,0 +1,180 @@
+# Iris — gradient workshop & shared library
+
+**v1.3.0** · live at <https://snicker02.github.io/Iris/>
+
+Iris builds, generates, analyses and exports gradients. It also keeps a **shared gradient library** that
+every app on snicker02.github.io can read. Save a gradient once, then pick it in Kyma, Catoptron, Campfire or any
+other app that loads `shared/gradients.js`.
+
+No build step, no dependencies, WebGL1.
+
+## What it does
+
+**Editor**
+- Drag stops on the bar. Click empty space to add a stop; drag a stop off the bar to delete it; double-click a stop to pick its colour.
+- Per-segment **midpoints** (the diamonds). They use the same `u^(log .5 / log m)` curve as GIMP's "curved" segments.
+- Edit a stop by **OKLCH sliders** (live in-gamut tracks), hex or any CSS colour (`oklch()`, `rgb()`, `hsl()`…), plus alpha.
+- Interpolation **space**: OKLab, OKLCH (shorter / longer / increasing / decreasing hue), linear RGB, sRGB, HSL.
+- **Curve**: linear, smoothstep, monotone spline (Fritsch–Carlson, so no overshoot) or step. Optional posterize bands.
+- Hard edges: two stops at the same position. **Dup** makes one.
+- Alpha is interpolated premultiplied, so fades to transparent keep their colour.
+- Undo/redo (Ctrl+Z / Ctrl+Shift+Z). Ctrl+S saves. Arrow keys nudge. Del removes. `[` `]` step through stops.
+
+**Transforms:** reverse, distribute, mirror, make loop, invert, sort by lightness, shift (wraps), hue rotate, chroma,
+lightness and contrast in OKLCH.
+- **Even out** moves stops so their spacing matches perceptual distance.
+- **Uniformize** re-samples at equal OKLab arc length.
+- **Simplify** keeps the fewest stops within a ΔE tolerance (Ramer–Douglas–Peucker in OKLab).
+
+**Generators**
+- Cosine palettes (Quilez)
+- Perceptual OKLCH ramps
+- Diverging maps
+- Colour harmonies
+- Cubehelix (Green 2011)
+- Seeded random styles
+- OKLab drift walks
+- Blackbody (Planck through the CIE 1931 observer)
+- Visible spectrum
+- Retro HSL sweeps
+
+**Variations** shows nine random takes on the current method.
+
+**From an image:** k-means palette (sorted by lightness, hue, smoothest path, or weighted by area), a tonal map
+(average colour per lightness band), or a row/column average. You can also drop a gradient strip image to import it.
+
+**Library:** 77 built-ins in 12 categories, including:
+- approximations of Viridis, Magma, Inferno, Plasma, Cividis, Turbo, Mako and Rocket
+- fire, ice, metal and iridescent gradients
+- fractal classics and cosine presets
+
+Your own gradients sit alongside them. Starring a built-in saves a copy.
+
+**Collections:** 6,398 gradients from community packs, with full 256-colour fidelity:
+- **Lea Wiggins:** 1 of a Kind, 2014, Crystal, Eyecandy, Fave Gradients, Glass, Glitterato, Holographics, KPT, Madeira, Material Girl, Opals, Pigments of Imagination, Prizm, Reds, Saturated Multicolors, Visual Assault
+- **RK:** Alien Crypt, Gemstone, Neon Brite
+- **Jane:** Jane's Jux
+- **Andreas** (from Jux)
+- **C-91:** Gradient Packs 1–5
+- **Cadmonia:** Cadmonia's Gradient Pack
+- **Phraktalous:** H.R. Giger
+- **Tatasz:** Packs 1, 3, 4, 5, 6, 8
+- **Visions of Chaos** (Softology's palette library, collected from many fractal artists and tools): Flam3 palettes
+  (the classic flam3 / Apophysis set), Carr, Minerals, Jacco, Perlin & Simplex, MadFractalist, SGG, Jack's, Design
+  palettes (Design Seeds, Kuler, Coolors, ColorSchemer, ColorBrewer), Sine palettes, and Miscellany A–L and M–Z
+
+Pick a collection from the dropdown, or choose **Everything** and search across all 6,475. Everything downloads all collections, about 6.5 MB, the first time you open it. Cards load as you scroll.
+Opening a collection gradient turns it into editable stops that reproduce the original exactly (±1/255). Very
+detailed gradients show their stops as thin ticks. Collections load only when opened, and every other app's picker
+can browse them too.
+
+**Analyze**
+- Plots of lightness, chroma and perceptual speed
+- Uniformity score, distinct-step estimate, monotonicity, peak chroma, end contrast, seamless-loop check
+- Colour-vision simulation (deuteranopia, protanopia, tritanopia, greyscale; Machado 2009), applied to the preview and the plots
+
+**Preview** (WebGL1, 1024-texel LUT): bar, Mandelbrot, Julia, warped noise, polar swirl, hill-shaded terrain,
+interference, and gradient-mapping your own image. The preview also has repeat, mirror, colour cycling, pan/zoom and pinch controls.
+
+## Formats
+
+| Format | Export | Import |
+|---|---|---|
+| Iris JSON (single or library bundle) | ✓ | ✓ |
+| CSS `linear-gradient` — baked stops, or native `in oklab` / `in oklch longer hue` | ✓ | ✓ |
+| PNG strip (256–4096 px) | ✓ | ✓ (any thin strip image) |
+| GLSL ES 1.00 function — OKLab mix in-shader, sRGB mix, or cosine palette (least-squares fit) | ✓ | |
+| JWildfire / flam3 `<palette>` XML | ✓ | ✓ (multi-flame files too) |
+| UltraFractal / JWildfire `.ugr` | ✓ | ✓ (many gradients per file) |
+| Fractint / JWildfire `.map` | ✓ | ✓ |
+| GIMP / Krita `.ggr` | ✓ | ✓ (all segment types; HSV segments approximated) |
+| Godot 4 `Gradient` `.tres` (uses `interpolation_color_space = OKLab` when exact) | ✓ | ✓ |
+| SVG `linearGradient` | ✓ | ✓ |
+| JS hex array, Python/matplotlib colormap, hex list | ✓ | hex list |
+
+## Using the shared library in another app
+
+```html
+<script src="https://snicker02.github.io/shared/gradients.js"></script>
+```
+
+```js
+const g = await SnickerGradients.pick({ title: 'Palette', current: currentId }); // modal picker, or null
+if (g) SnickerGradients.texture(gl, g, paletteTex);   // 256×1 RGBA, LINEAR, CLAMP — WebGL1 and 2
+SnickerGradients.onChange(() => refreshMyPaletteMenu());
+const [r, gr, b, a] = SnickerGradients.sample(g, 0.25);  // CPU side
+```
+
+```glsl
+// SnickerGradients.GLSL — paste once into your fragment shader
+vec4 iris_lut(sampler2D lut, float t) {
+  return texture2D(lut, vec2((clamp(t, 0.0, 1.0) * 255.0 + 0.5) / 256.0, 0.5));
+}
+```
+
+The picker has a collection dropdown: **My library**, **Everything**, the Iris built-ins and every pack. For a picked
+collection gradient, `id` is `pack:<slug>:<i>`. To look one up again later, call `await SnickerGradients.resolve(id)`.
+You can also call `collections()` and `collection(slug)` directly.
+
+Iris bakes each record's 256-entry LUT with its full interpolation, so consumer apps only read pixels. The
+library is stored in `localStorage` (`snicker02.gradients.v1`). It changes live across open tabs and stays in the
+visitor's browser.
+
+`shared/gradients.js` here is the copy Iris uses itself. The canonical copy lives in the `snicker02.github.io` repo
+under `shared/`. Keep the two identical.
+
+## Files
+
+```
+index.html      UI shell
+style.css
+main.js         UI glue: state, history, panels
+engine/         pure modules (no DOM except formats.toPNG)
+  color.js      sRGB / linear / OKLab / OKLCH / HSL, gamut mapping, CVD, CIE observer, Planck
+  gradient.js   model, interpolation (spaces, hue paths, monotone spline, midpoints, premultiplied alpha), operations
+  analysis.js   perceptual profile, uniformize, simplify, cosine least-squares fit
+  generators.js procedural generators + image extraction
+  formats.js    every import / export
+  presets.js    built-in collection
+ui/             preview.js (WebGL1), editor.js (stop bar), tabs.js (phone layout)
+shared/gradients.js   the cross-app library client
+packs/          gradient collections: index.json + one JSON per pack ([name, base64 RGB×256])
+tools/build-packs.mjs  node tools/build-packs.mjs <folder> [more folders]  — rebuilds the packs found in them (also re-bakes iris-builtins.json)
+tests/test.mjs  node tests/test.mjs — colour maths, interpolation, round trips through every format, pack integrity
+```
+
+To add a new pack, add a line to `RULES` in `tools/build-packs.mjs` that maps a folder or file name to a collection
+and author. Put folder-specific rules first, so generic words in file names can't match another artist's rule.
+Duplicates across collections are removed automatically. The author's own collection keeps the copy, and Visions of
+Chaos ranks last. Then rerun the tool. After you change the built-ins in `presets.js`, run `node tools/build-packs.mjs` with
+no folder argument. The tests fail if `packs/iris-builtins.json` is out of sync.
+
+## Changelog
+
+- **1.3.0** — 1,514 more gradients: Andreas, C-91 (5 packs), Cadmonia, Phraktalous' H.R. Giger and Tatasz (6 packs).
+  UltraFractal `.ugr` / `.gradient` files are now rasterised straight from their index/colour pairs, with no
+  simplification. A new cross-collection duplicate pass removed 104 copies. Most were C-91, Tatasz and Lea Wiggins
+  gradients that Visions of Chaos had re-saved, and each now lives only in its author's own collection.
+- **1.2.0** — 3,358 Visions of Chaos palettes in 12 collections. `.map` files are now stored byte-for-byte when they
+  hold 256 colours. The build tool takes several source folders.
+- **1.1.0** — 1,651 community gradients (Lea Wiggins, RK, Jane) as lazy-loaded collections. Library has a collection
+  dropdown, wrapping filter chips and incremental scrolling. Dense gradients get thin stop ticks. The shared picker
+  (`shared/gradients.js` 1.1.0) browses every collection and adds `collections()`, `collection()` and `resolve()`.
+  "Created with help from Claude AI" credit added.
+- **1.0.0** — first release: editor, 10 generators, image extraction, 77 built-ins, analysis + CVD simulation,
+  13 export formats, 10 import formats, shared cross-app library, Shelf hand-off, phone layout.
+
+## Credits
+
+Gradient collections by Lea Wiggins, RK, Jane (Jane's Jux), Andreas, C-91, Cadmonia, Phraktalous and Tatasz, from their
+UltraFractal / Apophysis / JWildfire releases, and the
+Visions of Chaos palette library by Softology, which collects palettes from many fractal artists and tools.
+The gradients remain their authors'.
+
+## License
+
+MIT © Brad Stefanov (snicker02). The MIT licence covers the Iris code. Gradient collections are credited above.
+
+---
+
+Created with help from Claude AI

@@ -1,0 +1,341 @@
+{
+ "v": 1,
+ "packs": [
+  {
+   "slug": "iris-builtins",
+   "name": "Iris built-ins",
+   "author": "Iris",
+   "count": 77,
+   "bytes": 81218
+  },
+  {
+   "slug": "lea-1-of-a-kind",
+   "name": "1 of a Kind",
+   "author": "Lea Wiggins",
+   "count": 142,
+   "bytes": 148531
+  },
+  {
+   "slug": "lea-2014",
+   "name": "2014",
+   "author": "Lea Wiggins",
+   "count": 62,
+   "bytes": 64977
+  },
+  {
+   "slug": "lea-crystal",
+   "name": "Crystal",
+   "author": "Lea Wiggins",
+   "count": 63,
+   "bytes": 65604
+  },
+  {
+   "slug": "lea-eyecandy",
+   "name": "Eyecandy",
+   "author": "Lea Wiggins",
+   "count": 17,
+   "bytes": 17771
+  },
+  {
+   "slug": "lea-fave",
+   "name": "Fave Gradients",
+   "author": "Lea Wiggins",
+   "count": 119,
+   "bytes": 124341
+  },
+  {
+   "slug": "lea-glass",
+   "name": "Glass",
+   "author": "Lea Wiggins",
+   "count": 21,
+   "bytes": 21899
+  },
+  {
+   "slug": "lea-glitterato",
+   "name": "Glitterato",
+   "author": "Lea Wiggins",
+   "count": 99,
+   "bytes": 102445
+  },
+  {
+   "slug": "lea-holographics",
+   "name": "Holographics",
+   "author": "Lea Wiggins",
+   "count": 59,
+   "bytes": 61454
+  },
+  {
+   "slug": "lea-kpt",
+   "name": "KPT",
+   "author": "Lea Wiggins",
+   "count": 28,
+   "bytes": 29120
+  },
+  {
+   "slug": "lea-madeira",
+   "name": "Madeira",
+   "author": "Lea Wiggins",
+   "count": 107,
+   "bytes": 112129
+  },
+  {
+   "slug": "lea-material-girl",
+   "name": "Material Girl",
+   "author": "Lea Wiggins",
+   "count": 23,
+   "bytes": 24087
+  },
+  {
+   "slug": "lea-opals",
+   "name": "Opals",
+   "author": "Lea Wiggins",
+   "count": 35,
+   "bytes": 36401
+  },
+  {
+   "slug": "lea-pigments",
+   "name": "Pigments of Imagination",
+   "author": "Lea Wiggins",
+   "count": 27,
+   "bytes": 28020
+  },
+  {
+   "slug": "lea-prizm",
+   "name": "Prizm",
+   "author": "Lea Wiggins",
+   "count": 70,
+   "bytes": 72975
+  },
+  {
+   "slug": "lea-reds",
+   "name": "Reds",
+   "author": "Lea Wiggins",
+   "count": 80,
+   "bytes": 83677
+  },
+  {
+   "slug": "lea-saturated",
+   "name": "Saturated Multicolors",
+   "author": "Lea Wiggins",
+   "count": 48,
+   "bytes": 50159
+  },
+  {
+   "slug": "lea-visual-assault",
+   "name": "Visual Assault",
+   "author": "Lea Wiggins",
+   "count": 91,
+   "bytes": 94190
+  },
+  {
+   "slug": "rk-alien-crypt",
+   "name": "Alien Crypt",
+   "author": "RK",
+   "count": 41,
+   "bytes": 43317
+  },
+  {
+   "slug": "rk-gemstone",
+   "name": "Gemstone",
+   "author": "RK",
+   "count": 31,
+   "bytes": 32625
+  },
+  {
+   "slug": "rk-neon-brite",
+   "name": "Neon Brite",
+   "author": "RK",
+   "count": 59,
+   "bytes": 62163
+  },
+  {
+   "slug": "jane-jux",
+   "name": "Jane's Jux",
+   "author": "Jane",
+   "count": 416,
+   "bytes": 435171
+  },
+  {
+   "slug": "andreas",
+   "name": "Andreas",
+   "author": "Andreas",
+   "count": 20,
+   "bytes": 21058
+  },
+  {
+   "slug": "c91-pack-1",
+   "name": "Gradient Pack 1",
+   "author": "C-91",
+   "count": 26,
+   "bytes": 27214
+  },
+  {
+   "slug": "c91-pack-2",
+   "name": "Gradient Pack 2",
+   "author": "C-91",
+   "count": 35,
+   "bytes": 36550
+  },
+  {
+   "slug": "c91-pack-3",
+   "name": "Gradient Pack 3",
+   "author": "C-91",
+   "count": 120,
+   "bytes": 124642
+  },
+  {
+   "slug": "c91-pack-4",
+   "name": "Gradient Pack 4",
+   "author": "C-91",
+   "count": 30,
+   "bytes": 31083
+  },
+  {
+   "slug": "c91-pack-5",
+   "name": "Gradient Pack 5",
+   "author": "C-91",
+   "count": 30,
+   "bytes": 31333
+  },
+  {
+   "slug": "cadmonia",
+   "name": "Cadmonia's Gradient Pack",
+   "author": "Cadmonia",
+   "count": 656,
+   "bytes": 687457
+  },
+  {
+   "slug": "phraktalous-giger",
+   "name": "H.R. Giger",
+   "author": "Phraktalous",
+   "count": 130,
+   "bytes": 136723
+  },
+  {
+   "slug": "tatasz-pack-1",
+   "name": "Pack 1",
+   "author": "Tatasz",
+   "count": 20,
+   "bytes": 20948
+  },
+  {
+   "slug": "tatasz-pack-3",
+   "name": "Pack 3",
+   "author": "Tatasz",
+   "count": 20,
+   "bytes": 20939
+  },
+  {
+   "slug": "tatasz-pack-4",
+   "name": "Pack 4",
+   "author": "Tatasz",
+   "count": 99,
+   "bytes": 103424
+  },
+  {
+   "slug": "tatasz-pack-5",
+   "name": "Pack 5",
+   "author": "Tatasz",
+   "count": 99,
+   "bytes": 103424
+  },
+  {
+   "slug": "tatasz-pack-6",
+   "name": "Pack 6",
+   "author": "Tatasz",
+   "count": 99,
+   "bytes": 103424
+  },
+  {
+   "slug": "tatasz-pack-8",
+   "name": "Pack 8",
+   "author": "Tatasz",
+   "count": 99,
+   "bytes": 103424
+  },
+  {
+   "slug": "voc-carr",
+   "name": "Carr",
+   "author": "Visions of Chaos",
+   "count": 319,
+   "bytes": 331512
+  },
+  {
+   "slug": "voc-design",
+   "name": "Design palettes",
+   "author": "Visions of Chaos",
+   "count": 311,
+   "bytes": 327419
+  },
+  {
+   "slug": "voc-flam3",
+   "name": "Flam3 palettes",
+   "author": "Visions of Chaos",
+   "count": 686,
+   "bytes": 725374
+  },
+  {
+   "slug": "voc-jacco",
+   "name": "Jacco",
+   "author": "Visions of Chaos",
+   "count": 149,
+   "bytes": 155033
+  },
+  {
+   "slug": "voc-jacks",
+   "name": "Jack's",
+   "author": "Visions of Chaos",
+   "count": 95,
+   "bytes": 98874
+  },
+  {
+   "slug": "voc-madfractalist",
+   "name": "MadFractalist",
+   "author": "Visions of Chaos",
+   "count": 107,
+   "bytes": 112653
+  },
+  {
+   "slug": "voc-minerals",
+   "name": "Minerals",
+   "author": "Visions of Chaos",
+   "count": 159,
+   "bytes": 167221
+  },
+  {
+   "slug": "voc-misc-a-l",
+   "name": "Miscellany A–L",
+   "author": "Visions of Chaos",
+   "count": 688,
+   "bytes": 719186
+  },
+  {
+   "slug": "voc-misc-m-z",
+   "name": "Miscellany M–Z",
+   "author": "Visions of Chaos",
+   "count": 390,
+   "bytes": 407720
+  },
+  {
+   "slug": "voc-noise",
+   "name": "Perlin & Simplex",
+   "author": "Visions of Chaos",
+   "count": 219,
+   "bytes": 228463
+  },
+  {
+   "slug": "voc-sgg",
+   "name": "SGG",
+   "author": "Visions of Chaos",
+   "count": 102,
+   "bytes": 105945
+  },
+  {
+   "slug": "voc-sine",
+   "name": "Sine palettes",
+   "author": "Visions of Chaos",
+   "count": 52,
+   "bytes": 54232
+  }
+ ]
+}
