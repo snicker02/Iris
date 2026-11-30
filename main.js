@@ -1,4 +1,4 @@
-// Iris v1.4.0 — gradient workshop & shared library for snicker02.github.io
+// Iris v1.6.0 — gradient workshop & shared library for snicker02.github.io
 // © Brad Stefanov (snicker02) — MIT
 import {
   hex, parseColor, srgbToOklch, oklchToSrgb, maxChroma, simulateCVD, contrastRatio, rng, clamp01,
@@ -11,8 +11,10 @@ import { EXPORTS, exportText, serialize, deserialize, importText, importBytes, i
 import { Preview, attachNav } from './ui/preview.js';
 import { BarEditor } from './ui/editor.js';
 import { setupTabs } from './ui/tabs.js';
+import { signature, distance, colourDistance, sortItems, SORTS, blend, breed } from './engine/similar.js';
+import { srgbToOklab } from './engine/color.js';
 
-export const VERSION = '1.5.0';
+export const VERSION = '1.6.0';
 const $ = id => document.getElementById(id);
 const SG = window.SnickerGradients;
 const COARSE = matchMedia('(pointer: coarse)').matches;
@@ -27,6 +29,8 @@ const S = {
   lib: (f => (validFilter(f) ? f : 'all'))(LS.get('iris.libFilter', 'all')),
   genId: LS.get('iris.gen', 'cosine'), genP: {}, seed: (Math.random() * 1e9) | 0,
   img: null, imgSeed: 1, cvd: 'none',
+  sort: LS.get('iris.libSort', ''), colour: null, similar: null,   // library: sort key, colour filter (hex), similar-to snapshot
+  blA: null, blB: null,   // blend & breed parents
 };
 
 // ───────────────────────── toast ─────────────────────────
@@ -360,6 +364,75 @@ function variations() {
   }
 }
 
+// ───────────────────────── blend & breed ─────────────────────────
+function recToGradient(rec) {
+  if (rec.stops) return fromRecord(rec);
+  const L = SG._decode(rec), rgb = new Uint8Array(768);
+  for (let k = 0; k < 256; k++) { rgb[k * 3] = L[k * 4]; rgb[k * 3 + 1] = L[k * 4 + 1]; rgb[k * 3 + 2] = L[k * 4 + 2]; }
+  return fromLutBytes(rgb, rec.name, rec.tags || []);
+}
+function renderBlend() {
+  [['blA', S.blA, 'Use current'], ['blB', S.blB, 'Pick…']].forEach(([id, g, empty]) => {
+    const b = $(id);
+    b.querySelector('i').style.background = g ? G.cssPreview(g, 24) : '';
+    b.querySelector('span').textContent = g ? g.name : empty;
+  });
+  $('blMix').disabled = $('blBreed').disabled = !(S.blA && S.blB);
+}
+function blendNow() { return blend(S.blA, S.blB, +$('blT').value); }
+function wireBlend() {
+  $('blA').onclick = () => { S.blA = G.clone(S.g); renderBlend(); };
+  $('blB').onclick = async () => {
+    const rec = await SG.pick({ title: 'Pick gradient B' });
+    if (!rec) return;
+    S.blB = recToGradient(rec); if (!S.blA) S.blA = G.clone(S.g);
+    renderBlend();
+  };
+  $('blBRand').onclick = async () => {
+    try { S.blB = recToGradient(await SG.random()); if (!S.blA) S.blA = G.clone(S.g); renderBlend(); } catch (e) { toast(e.message); }
+  };
+  $('blSwap').onclick = () => { [S.blA, S.blB] = [S.blB, S.blA]; renderBlend(); };
+  $('blMix').onclick = () => { if (S.blA && S.blB) load(blendNow(), 'blend'); };
+  $('oBlT').textContent = Math.round(+$('blT').value * 100) + '%';
+  gesture($('blT'), el => {
+    $('oBlT').textContent = Math.round(+el.value * 100) + '%';
+    if (!S.blA || !S.blB) return;
+    const g = blendNow(); g.id = S.g.id; S.g = G.normalize(g); S.sel = Math.min(S.sel, S.g.stops.length - 1); S.lch = null;
+  }, 'blend');
+  $('blBreed').onclick = () => {
+    if (!S.blA || !S.blB) return;
+    const box = $('breedGrid'), kids = breed(S.blA, S.blB, rng((Math.random() * 1e9) | 0));
+    box.textContent = '';
+    kids.forEach(k => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.title = `${k.tags[1]} — use this child`;
+      b.innerHTML = `<i style="background:${G.cssPreview(k, 24)}"></i>`;
+      b.onclick = () => load(k, 'bred');
+      box.appendChild(b);
+    });
+  };
+  renderBlend();
+}
+
+// ───────────────────────── preview still ─────────────────────────
+function wireStill() {
+  $('stGo').onclick = async () => {
+    if (!pv) { toast('The preview needs WebGL'); return; }
+    const long = Math.min(+$('stSize').value, pv.maxStill()), c = $('gl'), asp = c.width / Math.max(1, c.height);
+    const W = asp >= 1 ? long : Math.round(long * asp), H = asp >= 1 ? Math.round(long / asp) : long;
+    const btn = $('stGo'); btn.disabled = true;
+    const cvd = S.cvd; if (cvd !== 'none') { S.cvd = 'none'; pushLut(); }   // stills use the real colours
+    try {
+      const blob = await pv.still(W, H, f => { $('stNote').textContent = `${W}×${H} · ${Math.round(f * 100)}%`; });
+      if (!blob) throw new Error('this browser could not hold a canvas that large — try a smaller size');
+      const mode = $('pMode').selectedOptions[0].textContent.toLowerCase().replace(/\s+/g, '-');
+      download(blob, `${slug(S.g.name)}_${mode}_${W}x${H}.png`);
+      $('stNote').textContent = `${W}×${H} saved` + (long < +$('stSize').value ? ` (capped at ${long} for this scene / GPU)` : '');
+    } catch (e) { $('stNote').textContent = e.message; toast(e.message, 4000); }
+    finally { if (cvd !== 'none') { S.cvd = cvd; pushLut(); } btn.disabled = false; }
+  };
+}
+
 // ───────────────────────── image extraction ─────────────────────────
 function imageFromBlob(blob) {
   return new Promise((res, rej) => {
@@ -383,7 +456,7 @@ async function setImage(blob, name) {
   big.width = Math.max(1, Math.round(im.naturalWidth * sb)); big.height = Math.max(1, Math.round(im.naturalHeight * sb));
   big.getContext('2d').drawImage(im, 0, 0, big.width, big.height);
   pv.setImage(big);
-  $('pMode').value = '7'; pv.set('mode', 7); LS.set('iris.mode', 7);
+  $('pMode').value = '7'; pv.set('mode', 7); LS.set('iris.mode', 7); $('pMode').dispatchEvent(new Event('change'));
   return S.img;
 }
 function extract() {
@@ -435,7 +508,7 @@ function loadPack(slug) {
   }
   return PACKS.loading.get(slug);
 }
-function mineItems() { return SG.list().map(r => ({ kind: 'mine', id: r.id, name: r.name, tags: r.tags || [], fav: !!r.fav, rec: r, cat: 'My library' })); }
+function mineItems() { return SG.list().map(r => ({ kind: 'mine', id: r.id, name: r.name, tags: r.tags || [], fav: !!r.fav, rec: r, cat: 'My library', created: r.created || r.updated || 0 })); }
 function builtinItems() { return builtins().map(g => ({ kind: 'builtin', id: g.id, name: g.name, tags: g.tags || [], fav: false, g, cat: g.category })); }
 async function libItems(f) {
   if (f === 'mine') return mineItems();
@@ -449,6 +522,27 @@ async function libItems(f) {
 function itemLut(i) {   // RGBA 256
   if (i.kind === 'builtin') { if (!lutCache.has(i.id)) lutCache.set(i.id, G.bake(i.g, 256)); return lutCache.get(i.id); }
   return SG._decode(i.rec);
+}
+// OKLab signature of an item, cached (saved gradients by their stored LUT, so edits re-key them)
+const sigCache = new Map();
+function itemSig(i) {
+  const key = i.kind === 'mine' ? 'm:' + (i.rec.lut || i.id) : i.kind + ':' + i.id;
+  let s = sigCache.get(key);
+  if (!s) { s = signature(itemLut(i)); sigCache.set(key, s); }
+  return (i.sig = s);
+}
+const COLOUR_TOL = 0.07;   // ΔE_OK: how close a gradient must come to the searched colour
+async function similarItems() {
+  const all = await libItems('all'), ref = S.similar.sig, out = [];
+  S.similar.copies = 0;
+  for (const i of all) {
+    if (i.id === S.similar.id) continue;
+    const r = distance(ref, itemSig(i));
+    if (r.d < 0.003) { S.similar.copies++; continue; }   // the same gradient saved elsewhere
+    out.push([r.d, i, r.reversed]);
+  }
+  out.sort((a, b) => a[0] - b[0]);
+  return out.slice(0, 120).map(([d, i, rev]) => { i.sim = d; i.simRev = rev; return i; });
 }
 function swatchCanvas(i) {
   const c = document.createElement('canvas');
@@ -491,15 +585,20 @@ function libCheckSoon() { if (!libRaf) libRaf = requestAnimationFrame(libCheck);
 // what the library lists: the chosen collection narrowed by the search box
 async function listedItems() {
   const q = $('libSearch').value.trim().toLowerCase();
-  const all = await libItems(S.lib);
-  const list = q ? all.filter(i => i.name.toLowerCase().includes(q) || (i.tags || []).some(t => String(t).toLowerCase().includes(q)) || (i.cat || '').toLowerCase().includes(q)) : all;
+  const all = S.similar ? await similarItems() : await libItems(S.lib);
+  let list = q ? all.filter(i => i.name.toLowerCase().includes(q) || (i.tags || []).some(t => String(t).toLowerCase().includes(q)) || (i.cat || '').toLowerCase().includes(q)) : all;
+  if (S.colour) {   // keep gradients that pass close to the colour; closest first unless another sort is chosen
+    const lab = srgbToOklab(parseColor(S.colour).c);
+    list = list.map(i => [colourDistance(itemSig(i), lab), i]).filter(x => x[0] < COLOUR_TOL).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  }
+  if (S.sort) { list.forEach(itemSig); list = sortItems(list, S.sort); }
   return { all, list };
 }
 async function renderLibrary() {
   renderChips();
   const my = ++libToken;
-  if (S.lib === 'all' || S.lib.startsWith('pack:')) {
-    const need = S.lib === 'all' ? PACKS.index.filter(p => !PACKS.data.has(p.slug)) : PACKS.index.filter(p => 'pack:' + p.slug === S.lib && !PACKS.data.has(p.slug));
+  if (S.lib === 'all' || S.similar || S.lib.startsWith('pack:')) {
+    const need = S.lib === 'all' || S.similar ? PACKS.index.filter(p => !PACKS.data.has(p.slug)) : PACKS.index.filter(p => 'pack:' + p.slug === S.lib && !PACKS.data.has(p.slug));
     if (need.length) $('libNote').textContent = `Loading ${need.length === 1 ? need[0].name : need.length + ' collections'}…`;
   }
   const { all, list } = await listedItems();
@@ -508,9 +607,13 @@ async function renderLibrary() {
   const grid = $('libGrid');
   grid.textContent = ''; grid.scrollTop = 0; libShown = 0;
   const meta = S.lib.startsWith('pack:') ? PACKS.index.find(p => 'pack:' + p.slug === S.lib) : null;
-  $('libNote').textContent = !libList.length
-    ? (S.lib === 'mine' ? 'Nothing saved yet — press Save, or import files.' : S.lib === 'fav' ? 'No favourites yet — tap ☆ on any gradient.' : all.length ? 'No match.' : 'Collection unavailable (offline?).')
-    : `${libList.length.toLocaleString()} gradient${libList.length === 1 ? '' : 's'}${meta ? ` · ${meta.name} by ${meta.author}` : ''} · ☆ saves a favourite copy to your library`;
+  const extra = (S.colour ? ` containing ${S.colour}` : '') + (S.sort ? ` · ${SORTS.find(x => x[0] === S.sort)[1].toLowerCase()}` : '');
+  $('libNote').textContent = S.similar
+    ? (libList.length ? `${libList.length} closest to “${S.similar.name}” from every collection${extra} — best match first${S.similar.copies ? ` (${S.similar.copies} identical cop${S.similar.copies === 1 ? 'y' : 'ies'} left out)` : ''}` : `Nothing close to “${S.similar.name}”${extra}.`)
+    : !libList.length
+    ? (S.colour && all.length ? `No gradient here contains ${S.colour}.` : S.lib === 'mine' ? 'Nothing saved yet — press Save, or import files.' : S.lib === 'fav' ? 'No favourites yet — tap ☆ on any gradient.' : all.length ? 'No match.' : 'Collection unavailable (offline?).')
+    : `${libList.length.toLocaleString()} gradient${libList.length === 1 ? '' : 's'}${extra}${meta ? ` · ${meta.name} by ${meta.author}` : ''} · ☆ saves a favourite copy to your library`;
+  $('libSimilar').classList.toggle('on', !!S.similar);
   libMore();
   libCheckSoon();
 }
@@ -523,7 +626,7 @@ function libMore() {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'card' + (S.g && i.id === S.g.id ? ' cur' : '');
     b.dataset.id = i.id;
-    b.title = i.name + (i.kind === 'pack' ? ` — ${i.cat} · ${i.author}` : i.tags.length ? ' — ' + i.tags.join(', ') : '');
+    b.title = i.name + (i.kind === 'pack' ? ` — ${i.cat} · ${i.author}` : i.tags.length ? ' — ' + i.tags.join(', ') : '') + (S.similar && i.sim != null ? ` · ΔE ${i.sim.toFixed(3)}${i.simRev ? ' (reversed)' : ''}` : '');
     b.innerHTML = `<span class="sw"></span><span class="nm">${escH(i.name)}</span><span class="star${i.fav ? ' on' : ''}" data-star="${escH(i.id)}" role="button" aria-label="Favourite">${i.fav ? '★' : '☆'}</span>`;
     b.firstChild.appendChild(swatchCanvas(i));
     b._item = i;
@@ -563,8 +666,26 @@ function wireLibrary() {
   $('libRandom').addEventListener('click', randomFromLibrary);
   document.addEventListener('scroll', libCheckSoon, true);
   window.addEventListener('resize', libCheckSoon);
-  $('libChips').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; S.lib = b.dataset.c; LS.set('iris.libFilter', S.lib); renderLibrary(); });
-  $('libColl').addEventListener('change', () => { S.lib = $('libColl').value; LS.set('iris.libFilter', S.lib); renderLibrary(); });
+  $('libChips').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; S.similar = null; S.lib = b.dataset.c; LS.set('iris.libFilter', S.lib); renderLibrary(); });
+  $('libColl').addEventListener('change', () => { S.similar = null; S.lib = $('libColl').value; LS.set('iris.libFilter', S.lib); renderLibrary(); });
+  $('libSort').innerHTML = SORTS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+  $('libSort').value = S.sort;
+  $('libSort').addEventListener('change', () => { S.sort = $('libSort').value; LS.set('iris.libSort', S.sort); renderLibrary(); });
+  const colourUi = () => {
+    $('libColour').parentElement.classList.toggle('on', !!S.colour);
+    $('libColourTxt').textContent = S.colour ? 'Has ' + S.colour : 'Has colour…';
+    $('libColourClear').hidden = !S.colour;
+  };
+  let ct = 0;
+  $('libColour').addEventListener('input', () => { S.colour = $('libColour').value; colourUi(); clearTimeout(ct); ct = setTimeout(renderLibrary, 120); });
+  $('libColourClear').onclick = () => { S.colour = null; colourUi(); renderLibrary(); };
+  $('libSimilar').onclick = () => {
+    if (S.similar && S.similar.id === S.g.id) { S.similar = null; renderLibrary(); return; }
+    S.similar = { id: S.g.id, name: S.g.name, sig: signature(G.bake(S.g, 256)) };
+    $('libSearch').value = '';
+    renderLibrary();
+  };
+  colourUi();
   let st = 0;
   $('libSearch').addEventListener('input', () => { clearTimeout(st); st = setTimeout(renderLibrary, 160); });
   $('libGrid').addEventListener('click', e => {
@@ -805,7 +926,15 @@ function wireImport() {
 function wirePreview() {
   const mode = LS.get('iris.mode', 1);
   $('pMode').value = String(mode); pv.set('mode', +mode);
-  $('pMode').onchange = () => { pv.set('mode', +$('pMode').value); LS.set('iris.mode', +$('pMode').value); if (+$('pMode').value === 7 && !pv.state.hasImg) toast('Load an image (Generate → From an image) to gradient-map it'); };
+  const modeUi = () => { const m = +$('pMode').value; $('pFlameNew').hidden = m !== 9; $('pImgWrap').hidden = m !== 7; };
+  $('pMode').onchange = () => { pv.set('mode', +$('pMode').value); LS.set('iris.mode', +$('pMode').value); modeUi(); if (+$('pMode').value === 7 && !pv.state.hasImg) toast('Tap 🖼 image to map your own picture by brightness'); };
+  modeUi();
+  $('pFlameNew').onclick = () => pv.newFlame();
+  $('pImgFile').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try { await setImage(f, f.name); toast('Image mapped — Generate → From an image can also pull a gradient out of it'); } catch (er) { toast(er.message); }
+  });
   $('pCycles').oninput = () => pv.set('cycles', Math.max(0.1, +$('pCycles').value || 1));
   $('pMirror').onchange = () => pv.set('mirror', $('pMirror').checked);
   $('pAnim').onchange = () => { pv.set('anim', $('pAnim').checked); if (!$('pAnim').checked) pv.set('offset', 0); };
@@ -882,7 +1011,7 @@ function boot() {
     onPick: i => { S.sel = i; S.lch = null; editor.render(); renderStop(); $('sColor').click(); },
   });
   if (pv) wirePreview();
-  wireStop(); wireTransforms(); buildGen(); wireImage(); wireLibrary(); wireExport(); wireImport(); wireKeys();
+  wireStop(); wireTransforms(); buildGen(); wireImage(); wireBlend(); wireLibrary(); wireExport(); wireStill(); wireImport(); wireKeys();
   $('bUndo').onclick = undo; $('bRedo').onclick = redo; $('bSave').onclick = saveCurrent;
   $('bFav').onclick = () => { S.g.fav = !S.g.fav; saveCurrent(); };
   tabs = setupTabs($('panel'), 'iris.tab', () => setTimeout(() => { slow(); libCheckSoon(); }, 0));

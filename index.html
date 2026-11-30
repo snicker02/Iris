@@ -6,14 +6,14 @@
   <title>Iris — gradient workshop &amp; library</title>
   <meta name="description" content="Iris: build, generate, analyse and export gradients. A shared gradient library for every snicker02 app.">
   <meta name="theme-color" content="#0b0d13">
-  <link rel="stylesheet" href="style.css?v=1.5.0">
+  <link rel="stylesheet" href="style.css?v=1.6.0">
   <!-- GoatCounter analytics (privacy-friendly, no cookies) -->
   <script data-goatcounter="https://snicker02.goatcounter.com/count"
           async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
   <header id="top">
-    <div class="brand"><span class="logo" aria-hidden="true"></span><b>Iris</b><span class="sub">gradient workshop</span><span class="ver">v1.5.0</span></div>
+    <div class="brand"><span class="logo" aria-hidden="true"></span><b>Iris</b><span class="sub">gradient workshop</span><span class="ver">v1.6.0</span></div>
     <input id="gName" type="text" spellcheck="false" aria-label="Gradient name" value="Untitled">
     <div class="acts">
       <button id="bUndo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
@@ -38,7 +38,11 @@
             <option value="5">Terrain</option>
             <option value="6">Interference</option>
             <option value="7">Image map</option>
+            <option value="8">Newton</option>
+            <option value="9">Flame</option>
           </select>
+          <button id="pFlameNew" class="mini" type="button" title="Grow a different flame" hidden>🎲 flame</button>
+          <label id="pImgWrap" class="mini btnlike" title="Map your own image by brightness" hidden>🖼 image<input id="pImgFile" type="file" accept="image/*" hidden></label>
           <label class="mini" title="How many times the gradient repeats">×<input id="pCycles" type="number" min="0.1" max="64" step="0.1" value="1"></label>
           <label class="mini chk" title="Ping-pong instead of wrap"><input id="pMirror" type="checkbox">mirror</label>
           <label class="mini chk" title="Cycle the colours"><input id="pAnim" type="checkbox">cycle</label>
@@ -143,6 +147,22 @@
           <div id="variations" class="vgrid"></div>
         </div>
         <div class="group">
+          <div class="ghead"><b>Blend &amp; breed</b></div>
+          <div class="blend">
+            <span class="bl-l">A</span><button id="blA" type="button" class="bl-sw" title="Set A to the gradient you're editing"><i></i><span>Use current</span></button>
+            <span class="bl-l">B</span><button id="blB" type="button" class="bl-sw" title="Pick B from your library or any collection"><i></i><span>Pick…</span></button>
+            <button id="blBRand" type="button" class="sm" title="Random B">🎲</button>
+            <button id="blSwap" type="button" class="sm" title="Swap A and B">⇄</button>
+          </div>
+          <div class="sl"><label for="blT">A ↔ B</label><input id="blT" type="range" min="0" max="1" step="0.01" value="0.5"><output id="oBlT">50%</output></div>
+          <div class="btns">
+            <button id="blMix" class="pri">Blend</button>
+            <button id="blBreed">Breed 9</button>
+          </div>
+          <p class="note">Blend mixes A and B in OKLab and opens the result; drag the slider to change it live. Breed makes nine children: blends, crossovers (stretches of each), A's lightness with B's colours, and small mutations.</p>
+          <div id="breedGrid" class="vgrid"></div>
+        </div>
+        <div class="group">
           <div class="ghead"><b>From an image</b></div>
           <div class="btns">
             <label class="btn">Choose image…<input id="imgFile" type="file" accept="image/*" hidden></label>
@@ -173,6 +193,12 @@
             <select id="libColl" aria-label="Collection"></select>
             <input id="libSearch" type="search" placeholder="Search name, tag or collection…" aria-label="Search library">
             <button id="libRandom" type="button" title="Open a random gradient from what's listed (current collection and search) — R">🎲 Random</button>
+          </div>
+          <div class="libbar">
+            <select id="libSort" aria-label="Sort"></select>
+            <label class="colsearch" title="Only gradients that contain this colour"><input id="libColour" type="color" value="#2fd5b8" aria-label="Search by colour"><span id="libColourTxt">Has colour…</span></label>
+            <button id="libColourClear" type="button" title="Stop filtering by colour" hidden>✕ colour</button>
+            <button id="libSimilar" type="button" title="Gradients that look like the one you're editing, from every collection">≈ Similar</button>
           </div>
           <div id="libChips" class="chips"></div>
           <p class="note" id="libNote"></p>
@@ -240,6 +266,14 @@
             <button id="exShelf" title="Put a PNG strip on the shared image shelf">PNG → Shelf</button>
           </div>
         </div>
+        <div class="group">
+          <div class="ghead"><b>Preview still</b></div>
+          <div class="row2">
+            <label>Long side<select id="stSize"><option value="2048">2K (2048)</option><option value="3840" selected>4K (3840)</option><option value="6144">6K (6144)</option><option value="7680">8K (7680)</option></select></label>
+          </div>
+          <div class="btns"><button id="stGo" class="pri">Save preview PNG</button><span class="note" id="stNote"></span></div>
+          <p class="note">Renders the scene in the preview — same view, cycles, mirror and colours — at the chosen size, keeping its shape. Flames are re-grown at full size (up to 4K). Very large stills can be too big for some phones.</p>
+        </div>
       </section>
 
       <!-- IMPORT -->
@@ -263,15 +297,15 @@ SnickerGradients.texture(gl, g, myTex);   // 256×1 LUT
 // GLSL: SnickerGradients.GLSL → iris_lut(uLut, t)</pre>
         </div>
       </section>
-      <footer id="credit">Created with help from Claude AI · Iris v1.5.0 · MIT © Brad Stefanov (snicker02)</footer>
+      <footer id="credit">Created with help from Claude AI · Iris v1.6.0 · MIT © Brad Stefanov (snicker02)</footer>
     </aside>
   </main>
 
   <div id="toast" role="status" aria-live="polite"></div>
   <div id="dropMask"><b>Drop gradient files or an image</b></div>
 
-  <script src="shared/gradients.js?v=1.5.0"></script>
+  <script src="shared/gradients.js?v=1.6.0"></script>
   <script src="https://snicker02.github.io/shared/bridge.js" async id="shelfScript" onerror="window.__shelfFail = true"></script>
-  <script type="module" src="main.js?v=1.5.0"></script>
+  <script type="module" src="main.js?v=1.6.0"></script>
 </body>
 </html>
