@@ -4,6 +4,8 @@ import * as G from '../engine/gradient.js';
 import * as A from '../engine/analysis.js';
 import * as F from '../engine/formats.js';
 import * as B from '../engine/binformats.js';
+import * as SIM from '../engine/similar.js';
+import { Flame, FlameAccum } from '../ui/flame.js';
 import { GENERATORS, defaults, fromImage } from '../engine/generators.js';
 import { builtins } from '../engine/presets.js';
 
@@ -212,6 +214,48 @@ import fs from 'fs';
   const a2 = F.exportText('glslarr', L[0], { n: 8, glslArr: 'webgl2' }), a1 = F.exportText('glslarr', L[0], { n: 8, glslArr: 'webgl1' });
   ok(/const vec3 RGB_TWO\[8\] = vec3\[8\]\(/.test(a2) && (a2.match(/vec3\(/g) || []).length === 8, 'glsl array webgl2: 8 entries');
   ok(/uniform vec3 uRgbTwo\[8\];/.test(a1) && /k < 7/.test(a1) && /new Float32Array/.test(a1), 'glsl array webgl1: uniform + loop + JS');
+}
+
+// ───────── 1.6.0: similar / colour search / sort, blend & breed, flame accumulator ─────────
+{
+  const mk = (cols, name) => G.makeGradient(cols.map((c, i) => G.stop(i / (cols.length - 1), c)), { name, space: 'oklab' });
+  const fire = mk([[0, 0, 0], [0.8, 0.1, 0], [1, 0.8, 0.2], [1, 1, 1]], 'fire');
+  const fire2 = mk([[0.02, 0, 0], [0.82, 0.12, 0], [1, 0.82, 0.22], [1, 1, 1]], 'fire2');
+  const ice = mk([[0, 0, 0.1], [0.1, 0.4, 0.9], [0.8, 0.95, 1]], 'ice');
+  const sig = g => SIM.signature(G.bake(g, 256));
+  const sF = sig(fire), sF2 = sig(fire2), sI = sig(ice), sR = sig(G.makeGradient(fire.stops.map(x => G.stop(1 - x.p, x.c)).reverse(), { space: 'oklab' }));
+  ok(SIM.distance(sF, sF).d < 1e-6, 'signature: self distance 0');
+  ok(SIM.distance(sF, sF2).d < SIM.distance(sF, sI).d / 5, 'near-copy far closer than a different gradient');
+  const rv = SIM.distance(sF, sR);
+  ok(rv.d < 0.01 && rv.reversed, 'reversed copy matches and is flagged reversed ' + rv.d.toFixed(4));
+  const blue = C.srgbToOklab([0.1, 0.4, 0.9]);
+  ok(SIM.colourDistance(sI, blue) < 0.03 && SIM.colourDistance(sF, blue) > 0.15, 'colour search: ice contains that blue, fire does not');
+  const items = [{ name: 'b', sig: sF }, { name: 'a', sig: sI }, { name: 'c', sig: sig(mk([[0.5, 0.5, 0.5], [0.6, 0.6, 0.6]], 'grey')) }];
+  ok(SIM.sortItems(items, 'name').map(i => i.name).join('') === 'abc', 'sort by name');
+  ok(SIM.sortItems(items, 'chroma')[2].name === 'c' && SIM.sortItems(items, 'muted')[0].name === 'c', 'sort by colourfulness puts grey last / first');
+  ok(SIM.sortItems(items, 'hue').map(i => i.name).join('') === 'bac', 'sort by hue: warm, cool, then grey');
+  ok(SIM.sortItems(items, 'light')[0].sig === SIM.sortItems(items, 'dark')[2].sig, 'light/dark sorts are mirror images');
+  ok(SIM.sortItems(items, '').map(i => i.name).join('') === 'bac', 'no sort keeps order');
+  // blend
+  const b0 = SIM.blend(fire, ice, 0), b1 = SIM.blend(fire, ice, 1), bh = SIM.blend(fire, ice, 0.5);
+  ok(SIM.distance(sig(b0), sF).d < 0.01 && SIM.distance(sig(b1), sI).d < 0.01, 'blend t=0 is A, t=1 is B');
+  const dA = SIM.distance(sig(bh), sF).d, dB = SIM.distance(sig(bh), sI).d;
+  ok(Math.abs(dA - dB) < 0.03 && dA > 0.03, 'blend t=0.5 sits between A and B ' + dA.toFixed(3) + ' ' + dB.toFixed(3));
+  const kids = SIM.breed(fire, ice, C.rng(42));
+  ok(kids.length === 9 && kids.every(k => k.stops.length >= 2 && k.stops.every(x => x.c.every(v => v >= 0 && v <= 1))), 'breed: 9 valid children');
+  ok(new Set(kids.map(k => k.tags[1])).size === 4, 'breed uses all four routes');
+  const ks = kids.map(sig);
+  ok(ks.every((x, i) => ks.every((y, j) => i === j || SIM.distance(x, y).d > 0.002)), 'children differ from each other');
+  // flame
+  const fl = new Flame(12345);
+  ok(isFinite(fl.r) && fl.r > 0 && fl.xf.length >= 2, 'flame builds and frames');
+  const acc = new FlameAccum(fl, 96, 64, { cx: 0, cy: 0, zoom: 0.5 }, 8);
+  while (!acc.finished) acc.step(50);
+  const px = acc.pack();
+  let lit = 0, maxD = 0; for (let i = 0; i < 96 * 64; i++) { const d = px[i * 4] * 256 + px[i * 4 + 1]; if (d) lit++; maxD = Math.max(maxD, d); }
+  ok(lit > 96 * 64 * 0.05 && maxD === 65535, `flame lights ${lit} of ${96 * 64} pixels, densest = full scale`);
+  const fl2 = new Flame(12345);
+  ok(JSON.stringify(fl2.xf.map(x => [x.a, x.f])) === JSON.stringify(fl.xf.map(x => [x.a, x.f])), 'flame is reproducible from its seed');
 }
 
 console.log(`${pass} passed, ${fail} failed`);

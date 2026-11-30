@@ -1,6 +1,6 @@
 # Iris — gradient workshop & shared library
 
-**v1.5.0** · live at <https://snicker02.github.io/Iris/>
+**v1.6.0** · live at <https://snicker02.github.io/Iris/>
 
 Iris builds, generates, analyses and exports gradients. It also keeps a **shared gradient library** that
 every app on snicker02.github.io can read. Save a gradient once, then pick it in Kyma, Catoptron, Campfire or any
@@ -40,6 +40,11 @@ lightness and contrast in OKLCH.
 
 **Variations** shows nine random takes on the current method.
 
+**Blend & breed:** set A (the gradient you're editing) and B (picked from your library or any collection, or 🎲).
+The A ↔ B slider mixes them in OKLab live; **Blend** opens the mix. **Breed 9** makes nine children of four kinds:
+blends at random amounts, crossovers (stretches of A and B joined with soft seams), A's lightness with B's hue and
+chroma (or the reverse), and mutations (a mix with a small hue turn and chroma change).
+
 **From an image:** k-means palette (sorted by lightness, hue, smoothest path, or weighted by area), a tonal map
 (average colour per lightness band), or a row/column average. You can also drop a gradient strip image to import it.
 
@@ -64,6 +69,10 @@ Your own gradients sit alongside them. Starring a built-in saves a copy.
   palettes (Design Seeds, Kuler, Coolors, ColorSchemer, ColorBrewer), Sine palettes, and Miscellany A–L and M–Z
 
 Pick a collection from the dropdown, or choose **Everything** and search across all 6,475. **🎲 Random** (or the R key) opens a random gradient from whatever is listed: the chosen collection, narrowed by the search. Everything downloads all collections, about 6.5 MB, the first time you open it. Cards load as you scroll.
+**Sort** any listing by name, hue, lightness, contrast, colourfulness or newest saved. **Has colour…** keeps only
+gradients that pass close to a colour you pick (closest first). **≈ Similar** lists the 120 gradients from every
+collection that look most like the one you're editing — compared as 32 OKLab samples, forwards or reversed, with
+identical copies left out (hover a card for its ΔE).
 Opening a collection gradient turns it into editable stops that reproduce the original exactly (±1/255). Very
 detailed gradients show their stops as thin ticks. Collections load only when opened, and every other app's picker
 can browse them too.
@@ -74,7 +83,13 @@ can browse them too.
 - Colour-vision simulation (deuteranopia, protanopia, tritanopia, greyscale; Machado 2009), applied to the preview and the plots
 
 **Preview** (WebGL1, 1024-texel LUT): bar, Mandelbrot, Julia, warped noise, polar swirl, hill-shaded terrain,
-interference, and gradient-mapping your own image. The preview also has repeat, mirror, colour cycling, pan/zoom and pinch controls.
+interference, Newton (z³ − 1, coloured by root and speed), a **fractal flame**, and gradient-mapping your own image
+(**🖼 image** on the preview bar). The preview also has repeat, mirror, colour cycling, pan/zoom and pinch controls.
+- The flame is drawn the way flam3 / Apophysis / JWildfire draw them: the chaos game over 2–4 random transforms (10
+  variations, optional rotational symmetry), a log-density histogram, and a colour coordinate that picks from the
+  gradient. It builds up progressively; **🎲 flame** grows a different one.
+- **Export → Preview still** saves the current scene as a PNG at 2K, 4K, 6K or 8K (long side), same view and colours,
+  rendered in tiles. Flames are re-grown at full size, up to 4K (about 10 seconds).
 
 ## Formats
 
@@ -146,8 +161,9 @@ engine/         pure modules (no DOM except formats.toPNG)
   generators.js procedural generators + image extraction
   formats.js    every text import / export
   binformats.js Photoshop .grd, Krita .kpl, zip read/write
+  similar.js    signatures, similarity, colour search, sort keys, blend & breed
   presets.js    built-in collection
-ui/             preview.js (WebGL1), editor.js (stop bar), tabs.js (phone layout)
+ui/             preview.js (WebGL1), flame.js (flame renderer), editor.js (stop bar), tabs.js (phone layout)
 shared/gradients.js   the cross-app library client
 packs/          gradient collections: index.json + one JSON per pack ([name, base64 RGB×256])
 tools/build-packs.mjs  node tools/build-packs.mjs <folder> [more folders]  — rebuilds the packs found in them (also re-bakes iris-builtins.json)
@@ -162,6 +178,7 @@ no folder argument. The tests fail if `packs/iris-builtins.json` is out of sync.
 
 ## Changelog
 
+- **1.6.0** — library **sort**, **search by colour** and **≈ Similar**; **blend & breed** two gradients; **Newton** and **fractal flame** preview scenes; your own image for Image map from the preview bar; **Preview still** PNG at 2K–8K.
 - **1.5.0** — imports Photoshop `.grd`, Krita `.kpl`, GIMP `.gpl`, Iris pack files and `.zip` bundles; exports GLSL arrays (WebGL2 / WebGL1); **Export many** turns your library, favourites or the listed collection into JSON, a shareable pack, `.ugr`, `.map` / `.ggr` / PNG zips or one CSS file.
 - **1.4.1** — shared client 1.2.0: `random()`, `rgb()`, `buttons()` and `saveLut()` helpers for apps.
 - **1.4.0** — 🎲 Random button (and R key) in the Library. It picks from the current collection and search.

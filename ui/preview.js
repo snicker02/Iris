@@ -1,4 +1,6 @@
-// Iris — WebGL1 gradient preview. One fragment shader, eight scenes, 1024×1 LUT texture.
+// Iris — WebGL1 gradient preview. One fragment shader, ten scenes, 1024×1 LUT texture.
+// Scene 9 (flame) is accumulated on the CPU (ui/flame.js) and handed over as a packed texture.
+import { Flame, FlameAccum } from './flame.js';
 const VS = `attribute vec2 aPos;
 varying vec2 vUv;
 void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }`;
@@ -10,6 +12,9 @@ precision mediump float;
 #endif
 uniform sampler2D uLut;
 uniform sampler2D uImg;
+uniform sampler2D uFlame;   // packed flame histogram: RG log density, BA colour coordinate
+uniform vec4 uTile;         // xy offset, zw scale of this draw within the full image (tiles for stills)
+uniform float uFlameGamma;
 uniform vec2 uRes;
 uniform vec2 uCenter;
 uniform float uZoom;
@@ -52,17 +57,20 @@ float escape(vec2 z, vec2 c) {
   }
   return -1.0;
 }
+vec2 cmul(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+vec2 cdiv(vec2 a, vec2 b) { return cmul(a, vec2(b.x, -b.y)) / max(dot(b, b), 1e-12); }
 vec3 checker(vec2 fc) {
   vec2 q = floor(fc / 10.0);
   return mix(vec3(0.75), vec3(0.95), mod(q.x + q.y, 2.0));
 }
 void main() {
-  vec2 fc = vUv * uRes;
+  vec2 uv0 = uTile.xy + vUv * uTile.zw;
+  vec2 fc = uv0 * uRes;
   float asp = uRes.x / max(uRes.y, 1.0);
-  vec2 p = (vUv - 0.5) * vec2(asp, 1.0) / uZoom + uCenter;
+  vec2 p = (uv0 - 0.5) * vec2(asp, 1.0) / uZoom + uCenter;
   vec4 col;
   if (uMode < 0.5) {
-    col = vUv.y > 0.5 ? lut(vUv.x) : pal(vUv.x);
+    col = uv0.y > 0.5 ? lut(uv0.x) : pal(uv0.x);
   } else if (uMode < 1.5) {
     float n = escape(vec2(0.0), p);
     col = n < 0.0 ? vec4(0.0, 0.0, 0.0, 1.0) : pal(sqrt(n) * 0.12);
@@ -91,10 +99,28 @@ void main() {
       v += sin(length(p - s) * 14.0);
     }
     col = pal(v * 0.125 + 0.5);
+  } else if (uMode > 8.5) {
+    vec4 f = texture2D(uFlame, uv0);
+    float dens = (f.r * 65280.0 + f.g * 255.0) / 65535.0;
+    float ci = (f.b * 65280.0 + f.a * 255.0) / 65535.0;
+    col = vec4(pal(ci).rgb * pow(dens, uFlameGamma), 1.0);
+  } else if (uMode > 7.5) {
+    // Newton's method on z^3 - 1: colour by the root reached, shaded by how long it took
+    vec2 z = p * 1.6;
+    float n = 0.0;
+    for (int i = 0; i < 64; i++) {
+      vec2 z2 = cmul(z, z);
+      vec2 step = cdiv(cmul(z2, z) - vec2(1.0, 0.0), 3.0 * z2);
+      z -= step;
+      if (dot(step, step) < 1e-10) break;
+      n += 1.0;
+    }
+    float root = mod(floor(atan(z.y, z.x) / 6.2831853 * 3.0 + 0.5) + 3.0, 3.0);
+    col = pal(root / 3.0 + n * 0.02);
   } else {
-    if (uHasImg < 0.5) { col = pal(vUv.x); }
+    if (uHasImg < 0.5) { col = pal(uv0.x); }
     else {
-      vec2 uv = vUv - 0.5;
+      vec2 uv = uv0 - 0.5;
       float ca = asp / uImgAspect;
       if (ca > 1.0) uv.x *= ca; else uv.y /= ca;
       uv = uv / uZoom + vec2(uCenter.x, -uCenter.y) * 0.5 + 0.5;
@@ -125,7 +151,7 @@ export class Preview {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     gl.useProgram(p);
     this.u = {};
-    ['uLut', 'uImg', 'uRes', 'uCenter', 'uZoom', 'uMode', 'uCycles', 'uOffset', 'uMirror', 'uTime', 'uHasImg', 'uImgAspect'].forEach(k => (this.u[k] = gl.getUniformLocation(p, k)));
+    ['uLut', 'uImg', 'uFlame', 'uTile', 'uFlameGamma', 'uRes', 'uCenter', 'uZoom', 'uMode', 'uCycles', 'uOffset', 'uMirror', 'uTime', 'uHasImg', 'uImgAspect'].forEach(k => (this.u[k] = gl.getUniformLocation(p, k)));
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -136,19 +162,22 @@ export class Preview {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
       return t;
     };
-    this.tLut = mk(0); this.tImg = mk(1);
-    gl.uniform1i(this.u.uLut, 0); gl.uniform1i(this.u.uImg, 1);
+    this.tLut = mk(0); this.tImg = mk(1); this.tFlame = mk(2);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);   // packed values: no filtering
+    gl.uniform1i(this.u.uLut, 0); gl.uniform1i(this.u.uImg, 1); gl.uniform1i(this.u.uFlame, 2);
+    gl.uniform4f(this.u.uTile, 0, 0, 1, 1); gl.uniform1f(this.u.uFlameGamma, 0.6);
+    this.flame = new Flame((Math.random() * 1e9) | 0); this.acc = null;
     this.state = { mode: 1, cycles: 1, offset: 0, mirror: false, anim: false, hasImg: false, imgAspect: 1 };
     this.views = {};   // per-mode camera
     this.dirty = true; this.t0 = performance.now();
     this.ro = new ResizeObserver(() => { this.resize(); });
     this.ro.observe(canvas);
     this.resize();
-    const loop = () => { requestAnimationFrame(loop); if (this.dirty || this.state.anim) this.draw(); };
+    const loop = () => { requestAnimationFrame(loop); if (this.busy) return; if (this.state.mode === 9) this.flameStep(); if (this.dirty || this.state.anim) this.draw(); };
     requestAnimationFrame(loop);
   }
   defaultView(mode) {
-    return { 1: { cx: -0.6, cy: 0, zoom: 0.42 }, 2: { cx: 0, cy: 0, zoom: 0.55 }, 7: { cx: 0, cy: 0, zoom: 1 } }[mode] || { cx: 0, cy: 0, zoom: 0.6 };
+    return { 1: { cx: -0.6, cy: 0, zoom: 0.42 }, 2: { cx: 0, cy: 0, zoom: 0.55 }, 7: { cx: 0, cy: 0, zoom: 1 }, 8: { cx: 0, cy: 0, zoom: 0.3 }, 9: { cx: 0, cy: 0, zoom: 0.5 } }[mode] || { cx: 0, cy: 0, zoom: 0.6 };
   }
   get view() { const m = this.state.mode; return this.views[m] || (this.views[m] = this.defaultView(m)); }
   resetView() { delete this.views[this.state.mode]; this.dirty = true; }
@@ -171,22 +200,94 @@ export class Preview {
     this.dirty = true;
   }
   set(k, v) { this.state[k] = v; this.dirty = true; }
-  draw() {
-    const gl = this.gl, s = this.state, v = this.view;
-    this.resize();
-    gl.viewport(0, 0, this.c.width, this.c.height);
-    const now = (performance.now() - this.t0) / 1000;
-    if (s.anim) s.offset = (s.offset + 0.003) % 1;
-    gl.uniform2f(this.u.uRes, this.c.width, this.c.height);
+  newFlame(seed) { this.flame.reseed(seed == null ? (Math.random() * 1e9) | 0 : seed); this.acc = null; this.dirty = true; }
+  // progressive flame: restart when size or camera changed, add ~10 ms of samples a frame until done
+  flameStep() {
+    const W = this.c.width, H = this.c.height, v = this.view;
+    if (!this.acc || !this.acc.matches(this.flame, W, H, v)) this.acc = new FlameAccum(this.flame, W, H, v, 24);
+    if (!this.acc.step(10)) return;
+    this.uploadFlame(this.acc);
+    this.dirty = true;
+  }
+  uploadFlame(acc) {
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.tFlame);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, acc.W, acc.H, 0, gl.RGBA, gl.UNSIGNED_BYTE, acc.pack());
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+  }
+  // the longest still side this GPU can render (flames are also capped by memory)
+  maxStill() {
+    const gl = this.gl;
+    return Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 8192, this.state.mode === 9 ? 4096 : 8192);
+  }
+  // render the current scene at W×H in tiles; resolves to a PNG blob (null when the browser cannot hold the canvas)
+  async still(W, H, onProgress = () => {}) {
+    const gl = this.gl, s = this.state, v = this.view, T = 1024;
+    this.busy = true;   // the live preview waits, so the still gets the whole CPU / GPU
+    try { return await this.stillInner(W, H, onProgress, gl, s, v, T); } finally { this.busy = false; this.dirty = true; }
+  }
+  async stillInner(W, H, onProgress, gl, s, v, T) {
+    if (s.mode === 9) {   // re-accumulate the flame at full size
+      const spp = Math.max(6, Math.min(24, 8e7 / (W * H)));   // ~80M samples at most: about 10 s
+      const acc = new FlameAccum(this.flame, W, H, v, spp);
+      while (!acc.finished) { acc.step(60); onProgress(0.8 * acc.done / acc.target); await new Promise(r => setTimeout(r, 0)); }
+      this.uploadFlame(acc);
+      this.acc = null;   // the preview re-accumulates at its own size afterwards
+    }
+    const out = document.createElement('canvas');
+    out.width = W; out.height = H;
+    const ctx = out.getContext('2d');
+    if (!ctx) return null;
+    const tex = gl.createTexture(), fb = gl.createFramebuffer();
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, T, T, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    const buf = new Uint8Array(T * T * 4), tiles = Math.ceil(W / T) * Math.ceil(H / T);
+    let done = 0;
+    try {
+      this.setUniforms(W, H, v, s);
+      for (let y0 = 0; y0 < H; y0 += T) for (let x0 = 0; x0 < W; x0 += T) {
+        const tw = Math.min(T, W - x0), th = Math.min(T, H - y0);
+        gl.viewport(0, 0, tw, th);
+        gl.uniform4f(this.u.uTile, x0 / W, y0 / H, tw / W, th / H);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.readPixels(0, 0, tw, th, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+        const img = ctx.createImageData(tw, th);
+        for (let r = 0; r < th; r++) img.data.set(buf.subarray((th - 1 - r) * tw * 4, (th - r) * tw * 4), r * tw * 4);
+        ctx.putImageData(img, x0, H - y0 - th);
+        onProgress((s.mode === 9 ? 0.8 : 0) + (s.mode === 9 ? 0.2 : 1) * (++done / tiles));
+        await new Promise(r => setTimeout(r, 0));
+      }
+    } finally {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteFramebuffer(fb); gl.deleteTexture(tex);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform4f(this.u.uTile, 0, 0, 1, 1);
+      this.dirty = true;
+    }
+    return new Promise(res => out.toBlob(res, 'image/png'));
+  }
+  setUniforms(W, H, v, s) {
+    const gl = this.gl;
+    gl.uniform2f(this.u.uRes, W, H);
     gl.uniform2f(this.u.uCenter, v.cx, v.cy);
     gl.uniform1f(this.u.uZoom, v.zoom);
     gl.uniform1f(this.u.uMode, s.mode);
     gl.uniform1f(this.u.uCycles, s.cycles);
     gl.uniform1f(this.u.uOffset, s.offset);
     gl.uniform1f(this.u.uMirror, s.mirror ? 1 : 0);
-    gl.uniform1f(this.u.uTime, now);
+    gl.uniform1f(this.u.uTime, (performance.now() - this.t0) / 1000);
     gl.uniform1f(this.u.uHasImg, s.hasImg ? 1 : 0);
     gl.uniform1f(this.u.uImgAspect, s.imgAspect);
+  }
+  draw() {
+    const gl = this.gl, s = this.state, v = this.view;
+    this.resize();
+    gl.viewport(0, 0, this.c.width, this.c.height);
+    if (s.anim) s.offset = (s.offset + 0.003) % 1;
+    this.setUniforms(this.c.width, this.c.height, v, s);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     this.dirty = false;
   }
