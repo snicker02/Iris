@@ -2,6 +2,8 @@
 import { hex, hexA, parseColor, parseHex, srgbToOklab, clamp01, hsvToRgb, rgbToHsl } from './color.js';
 import { compile, makeGradient, stop, normalize, bake, newId } from './gradient.js';
 import { simplify, fitCosine } from './analysis.js';
+import { sniffBinary, importGRD, readZip, writeZip, kplColours } from './binformats.js';
+export { writeZip };
 
 const f4 = x => (Math.abs(x) < 5e-5 ? '0.0' : (+x.toFixed(4)).toString().replace(/^(-?\d+)$/, '$1.0'));
 const pct = x => +(x * 100).toFixed(2) + '%';
@@ -26,6 +28,7 @@ export const EXPORTS = [
   { id: 'css', name: 'CSS gradient', ext: 'css', opts: ['n', 'cssMode'] },
   { id: 'png', name: 'PNG strip', ext: 'png', binary: true, opts: ['w', 'h'] },
   { id: 'glsl', name: 'GLSL function (WebGL1)', ext: 'glsl', opts: ['n', 'glslMode'] },
+  { id: 'glslarr', name: 'GLSL array', ext: 'glsl', opts: ['n', 'glslArr'] },
   { id: 'json', name: 'Iris JSON', ext: 'json', opts: [] },
   { id: 'flame', name: 'JWildfire / flam3 palette XML', ext: 'xml', opts: [] },
   { id: 'ugr', name: 'UltraFractal / JWildfire .ugr', ext: 'ugr', opts: [] },
@@ -44,6 +47,7 @@ export function exportText(id, g, o = {}) {
   switch (id) {
     case 'css': return toCSS(g, o.cssMode || 'baked', n);
     case 'glsl': return toGLSL(g, o.glslMode || 'oklab', n);
+    case 'glslarr': return toGLSLArray(g, o.glslArr || 'webgl2', n);
     case 'json': return JSON.stringify(serialize(g), null, 2);
     case 'flame': return toFlamePalette(g);
     case 'ugr': return toUGR([g]);
@@ -144,6 +148,64 @@ export function toGLSL(g, mode, n) {
   return `${head}// ${pts.length} stops, mixed in sRGB\n${glslIf(pts, (a, b, u) => `mix(${a}, ${b}, ${u})`, name, x => x, bands)}`;
 }
 
+// N evenly spaced sRGB samples as an array, linearly mixed between neighbours.
+// WebGL2 (GLSL ES 3.00) can initialise a const array; WebGL1 (GLSL ES 1.00) cannot, so there the
+// samples are a uniform array filled from JS, read with a constant-index loop (fragment shaders only
+// guarantee constant indexing of uniform arrays in ES 1.00).
+export function toGLSLArray(g, mode, n) {
+  const s = samples(g, n), N = s.length, id = ident(g.name), name = 'iris_' + id, arr = id.toUpperCase();
+  const v = c => `vec3(${c.map(f4).join(', ')})`;
+  if (mode === 'webgl1') {
+    const u = 'u' + arr.charAt(0) + arr.slice(1).toLowerCase().replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());
+    return `// Iris gradient "${g.name}" — GLSL ES 1.00 (WebGL1). ${N} sRGB samples in a uniform array; t in [0,1].
+// Uses ${N} uniform vectors (WebGL1 guarantees at least 16 in a fragment shader; most GPUs give 221+).
+uniform vec3 ${u}[${N}];
+vec3 ${name}(float t) {
+  float x = clamp(t, 0.0, 1.0) * ${f4(N - 1)};
+  vec3 c = ${u}[0];
+  for (int k = 0; k < ${N - 1}; k++) {
+    if (float(k) <= x) c = mix(${u}[k], ${u}[k + 1], clamp(x - float(k), 0.0, 1.0));
+  }
+  return c;
+}
+
+/* JavaScript — upload once after linking:
+const ${arr} = new Float32Array([
+  ${s.map(x => x.c.map(c => +c.toFixed(5)).join(', ')).join(',\n  ')}
+]);
+gl.useProgram(program);
+gl.uniform3fv(gl.getUniformLocation(program, '${u}'), ${arr});
+*/
+`;
+  }
+  return `// Iris gradient "${g.name}" — GLSL ES 3.00 (WebGL2 / #version 300 es). ${N} sRGB samples; t in [0,1].
+const vec3 ${arr}[${N}] = vec3[${N}](
+  ${s.map(x => v(x.c)).join(',\n  ')}
+);
+vec3 ${name}(float t) {
+  float x = clamp(t, 0.0, 1.0) * ${f4(N - 1)};
+  int i = int(min(floor(x), ${f4(N - 2)}));
+  return mix(${arr}[i], ${arr}[i + 1], x - float(i));
+}
+`;
+}
+
+// A collection in the same form as Iris's own packs (packs/<slug>.json): items are
+// [name, base64 of 256 sRGB triples]. Drop it in packs/ and list it in packs/index.json to publish it.
+export function toPack(list, meta = {}) {
+  const name = String(meta.name || 'My gradients').trim() || 'My gradients';
+  const s = slug(meta.slug || name).replace(/_/g, '-');
+  const items = list.map(g => {
+    const b = bake(g, 256);
+    let bin = '';
+    for (let i = 0; i < 256; i++) bin += String.fromCharCode(b[i * 4], b[i * 4 + 1], b[i * 4 + 2]);
+    return [String(g.name || 'Gradient'), btoa(bin)];
+  });
+  const pack = { slug: s, name, author: String(meta.author || '').trim() || 'Unknown', items };
+  const json = JSON.stringify(pack);
+  return { slug: s, json, index: { slug: s, name: pack.name, author: pack.author, count: items.length, bytes: new TextEncoder().encode(json).length } };
+}
+
 export function toMAP(g) {
   const b = bake(g, 256);
   const lines = [];
@@ -224,6 +286,8 @@ function fromLut(cols, name, tags) {   // cols: [[r,g,b] 0..1] evenly spaced
 export function detect(text) {
   const t = text.trim();
   if (/^GIMP Gradient/.test(t)) return 'ggr';
+  if (/^GIMP Palette/.test(t)) return 'gpl';
+  if (/<ColorSet\b/.test(t)) return 'kplxml';
   if (/PackedColorArray|type="Gradient"/.test(t)) return 'godot';
   if (/^\s*[{[]/.test(t)) return 'json';
   if (/<palette\b|<color\s+index=/i.test(t)) return 'flame';
@@ -248,6 +312,8 @@ export function importText(text, filename = '') {
     case 'svg': return importSVG(text, base);
     case 'css': return importCSS(text, base);
     case 'map': return [importMAP(text, base)];
+    case 'gpl': return [importGPL(text, base)];
+    case 'kplxml': { const k = kplColours(text); return [swatchGradient(k.colours, k.name || base, ['imported', 'kpl'])]; }
     case 'hex': {
       const hx = text.match(/#?\b[0-9a-f]{6}([0-9a-f]{2})?\b/gi) || [];
       const cols = hx.map(h => parseHex(h)).filter(Boolean);
@@ -259,8 +325,26 @@ export function importText(text, filename = '') {
   throw new Error('format not recognised');
 }
 
+// a palette of swatches becomes a gradient through them, evenly spaced
+function swatchGradient(cols, name, tags) {
+  if (cols.length < 2) throw new Error('need at least two colours');
+  const g = makeGradient(cols.map((c, i) => stop(i / (cols.length - 1), c)), { name, space: 'srgb', tags });
+  return cols.length > 24 ? faithful(g) : g;
+}
+export function importGPL(text, base) {
+  const name = ((text.match(/^Name:\s*(.+)$/m) || [])[1] || base).trim();
+  const cols = [];
+  text.split(/\r?\n/).forEach(l => { const m = l.match(/^\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\b/); if (m) cols.push([+m[1] / 255, +m[2] / 255, +m[3] / 255]); });
+  return swatchGradient(cols, name, ['imported', 'gpl']);
+}
+
 function importJSON(text, base) {
   const o = JSON.parse(text);
+  // an Iris pack: { slug, name, author, items: [[name, base64 RGB×256], …] }
+  if (o && Array.isArray(o.items) && o.items.length && Array.isArray(o.items[0]) && typeof o.items[0][1] === 'string') {
+    const tags = [o.name, o.author].filter(Boolean);
+    return o.items.map(([nm, b64]) => fromLutBytes(b64ToBytes(b64), nm, tags)).filter(g => g.stops.length >= 2);
+  }
   const list = Array.isArray(o) ? o : o.gradients || o.items || [o];
   if (list.length && (typeof list[0] === 'string' || Array.isArray(list[0]))) {   // plain colour array
     const cols = list.map(c => (typeof c === 'string' ? parseColor(c) : { c: c.map(x => (x > 1 ? x / 255 : x)), a: c[3] === undefined ? 1 : c[3] > 1 ? c[3] / 255 : c[3] })).filter(Boolean);
@@ -504,6 +588,32 @@ export function fromLutBytes(rgb, name, tags, tol = 0.75) {
   for (let k = 0; k < n; k++) if (keep[k]) stops.push(stop(k / (n - 1), P(k).map(x => x / 255)));
   return makeGradient(stops, { name, space: 'srgb', interp: 'linear', tags: tags || [] });
 }
+// binary files (and text files read as bytes): Photoshop .grd, .zip bundles (Krita .kpl palettes,
+// or any zip of gradient files — Iris's own bulk exports included). Text falls through to importText.
+export async function importBytes(bytes, filename = '', opts = {}) {
+  const base = filename.replace(/\.[a-z0-9]+$/i, '') || 'Imported';
+  const kind = sniffBinary(bytes);
+  if (kind === 'grd') return importGRD(bytes, base, opts);
+  if (kind === 'zip') {
+    const files = await readZip(bytes);
+    const cs = files.find(f => /(^|\/)colorset\.xml$/i.test(f.name));
+    if (cs) {
+      if (!cs.data) throw new Error('.kpl uses an unsupported compression');
+      const k = kplColours(new TextDecoder().decode(cs.data));
+      return [swatchGradient(k.colours, k.name || base, ['imported', 'kpl'])];
+    }
+    const out = [], errs = [];
+    for (const f of files) {
+      if (!f.data || /(^|\/)(__MACOSX|\.)/.test(f.name)) continue;
+      try { out.push(...await importBytes(f.data, f.name.split('/').pop(), opts)); } catch (e) { errs.push(f.name); }
+    }
+    if (!out.length) throw new Error('no gradients found in the .zip');
+    out.skipped = errs;
+    return out;
+  }
+  return importText(new TextDecoder().decode(bytes), filename);
+}
+
 export function b64ToBytes(b64) {
   const s = atob(b64), out = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
