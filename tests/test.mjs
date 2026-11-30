@@ -3,6 +3,7 @@ import * as C from '../engine/color.js';
 import * as G from '../engine/gradient.js';
 import * as A from '../engine/analysis.js';
 import * as F from '../engine/formats.js';
+import * as B from '../engine/binformats.js';
 import { GENERATORS, defaults, fromImage } from '../engine/generators.js';
 import { builtins } from '../engine/presets.js';
 
@@ -140,6 +141,77 @@ import fs from 'fs';
     for (let k = 0; k < 256; k++) for (let c = 0; c < 3; c++) if (b[k * 4 + c] !== x[k * 3 + c]) return false;
     return bi.items[i][0] === g.name;
   }), 'packs/iris-builtins.json in sync with presets.js (run node tools/build-packs.mjs)');
+}
+
+// ───────── new formats (1.5.0): Photoshop .grd, zip, Krita .kpl, GIMP .gpl, packs, GLSL arrays ─────────
+{
+  const grd = B.writeGRD([
+    { name: 'RGB two', colours: [{ loc: 0, rgb: [255, 0, 0] }, { loc: 4096, rgb: [0, 0, 255] }], opacity: [{ loc: 0, op: 100 }, { loc: 4096, op: 100 }] },
+    { name: 'Fg to bg with fade', colours: [{ loc: 0, type: 'FrgC' }, { loc: 4096, type: 'BckC' }], opacity: [{ loc: 0, op: 100 }, { loc: 2048, op: 50 }, { loc: 4096, op: 0 }] },
+    { name: 'HSB + Lab', colours: [{ loc: 0, hsb: [120, 100, 100] }, { loc: 4096, lab: [100, 0, 0] }], opacity: [{ loc: 0, op: 100 }] },
+    { name: 'Midpoint 25', colours: [{ loc: 0, rgb: [0, 0, 0], mid: 25 }, { loc: 4096, rgb: [255, 255, 255] }], opacity: [{ loc: 0, op: 100 }] },
+    { name: 'Noise', noise: true, colours: [], opacity: [] },
+  ]);
+  ok(B.sniffBinary(grd) === 'grd', 'grd sniffed');
+  const L = B.importGRD(grd, 'test', { foreground: [0, 0, 0], background: [1, 1, 1] });
+  ok(L.length === 4 && L.skippedNoise === 1, 'grd: 4 gradients, 1 noise skipped ' + L.length);
+  ok(L[0].name === 'RGB two' && nearC(G.sample(L[0], 0).slice(0, 3), [1, 0, 0]) && nearC(G.sample(L[0], 1).slice(0, 3), [0, 0, 1]), 'grd RGB endpoints');
+  ok(nearC(G.sample(L[0], 0.5).slice(0, 3), [0.5, 0, 0.5], 2 / 255), 'grd RGB mixes in sRGB');
+  const f1 = G.sample(L[1], 0.5);
+  ok(nearC(f1.slice(0, 3), [0.5, 0.5, 0.5], 2 / 255) && near(f1[3], 0.5, 0.01) && near(G.sample(L[1], 1)[3], 0, 0.01), 'grd fg/bg + opacity stops');
+  ok(nearC(G.sample(L[2], 0).slice(0, 3), [0, 1, 0], 2 / 255) && nearC(G.sample(L[2], 1).slice(0, 3), [1, 1, 1], 3 / 255), 'grd HSB green, Lab white (D50→D65)');
+  ok(near(G.sample(L[3], 0.25)[0], 0.5, 0.02), 'grd midpoint 25% puts the 50/50 mix at 25%');
+  let threw = '';
+  try { B.importGRD(Uint8Array.from([0x38, 0x42, 0x47, 0x52, 0, 3, 0, 1])); } catch (e) { threw = e.message; }
+  ok(/version 3/.test(threw), 'old grd version explained: ' + threw);
+  const viaBytes = await F.importBytes(grd, 'set.grd');
+  ok(viaBytes.length === 4, 'importBytes routes .grd');
+
+  // zip: stored round trip, and deflate entries read back
+  const z = B.writeZip([{ name: 'a.map', data: F.toMAP(L[0]) }, { name: 'b.ggr', data: F.exportText('ggr', L[2], { n: 16 }) }, { name: 'a.map', data: F.toMAP(L[3]) }]);
+  const files = await B.readZip(z);
+  ok(files.length === 3 && files[2].name === 'a_2.map', 'zip names de-duplicated: ' + files.map(f => f.name));
+  ok(B.crc32(new TextEncoder().encode('123456789')) === 0xcbf43926, 'crc32 check value');
+  const back = await F.importBytes(z, 'bundle.zip');
+  ok(back.length === 3 && nearC(G.sample(back[0], 0.5).slice(0, 3), [0.5, 0, 0.5], 3 / 255), 'zip of .map/.ggr re-imports');
+
+  // a deflated zip, as Krita writes .kpl
+  const xml = `<?xml version="1.0"?><ColorSet version="1.0" name="Krita test" columns="3">
+    <ColorSetEntry name="c" spot="false" bitdepth="U8"><RGB space="sRGB" r="0" g="0" b="1"/><Position row="0" column="2"/></ColorSetEntry>
+    <ColorSetEntry name="a" spot="false" bitdepth="U8"><RGB space="sRGB" r="1" g="0" b="0"/><Position row="0" column="0"/></ColorSetEntry>
+    <ColorSetEntry name="b" spot="false" bitdepth="U8"><Gray g="0.5"/><Position row="0" column="1"/></ColorSetEntry>
+  </ColorSet>`;
+  const deflate = async b => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  const raw = new TextEncoder().encode(xml), comp = await deflate(raw);
+  const kz = B.writeZip([{ name: 'mimetype', data: 'krita/x-colorset' }, { name: 'colorset.xml', data: comp }]);
+  // mark entry 2 as deflated with the real sizes (writeZip stores; patch method + sizes like a real deflating writer)
+  const v = new DataView(kz.buffer);
+  const patch = (sig, at) => { for (let i = 0; i < kz.length - 4; i++) if (v.getUint32(i, true) === sig) at(i); };
+  let seen = 0;
+  patch(0x04034b50, i => { if (seen++ === 1) { v.setUint16(i + 8, 8, true); v.setUint32(i + 14, B.crc32(raw), true); v.setUint32(i + 22, raw.length, true); } });
+  seen = 0;
+  patch(0x02014b50, i => { if (seen++ === 1) { v.setUint16(i + 10, 8, true); v.setUint32(i + 16, B.crc32(raw), true); v.setUint32(i + 24, raw.length, true); } });
+  const K = await F.importBytes(kz, 'test.kpl');
+  ok(K.length === 1 && K[0].name === 'Krita test' && K[0].stops.length === 3, 'kpl: one gradient through 3 swatches');
+  ok(nearC(K[0].stops[0].c, [1, 0, 0]) && nearC(K[0].stops[1].c, [0.5, 0.5, 0.5]) && nearC(K[0].stops[2].c, [0, 0, 1]), 'kpl swatches in grid order, gray read');
+
+  // GIMP palette
+  const gpl = F.importText('GIMP Palette\nName: Three\nColumns: 3\n#\n255   0   0\tRed\n  0 255   0\tGreen\n  0   0 255\tBlue\n', 'x.gpl');
+  ok(gpl.length === 1 && gpl[0].name === 'Three' && gpl[0].stops.length === 3 && nearC(gpl[0].stops[1].c, [0, 1, 0]), 'gpl palette → 3-stop gradient');
+
+  // packs: export → import gives the same 256 colours
+  const pk = F.toPack([L[0], L[3]], { name: 'My Pack!', author: 'Brad' });
+  ok(pk.slug === 'my-pack' && pk.index.count === 2 && pk.index.author === 'Brad' && pk.index.bytes === pk.json.length, 'pack meta ' + JSON.stringify(pk.index));
+  const P2 = F.importText(pk.json, 'my-pack.json');
+  let worst = 0;
+  [L[0], L[3]].forEach((g, k) => { const a = G.bake(g, 256), b = G.bake(P2[k], 256); for (let i = 0; i < 256; i++) for (let c = 0; c < 3; c++) worst = Math.max(worst, Math.abs(a[i * 4 + c] - b[i * 4 + c])); });
+  ok(P2.length === 2 && P2[0].name === 'RGB two' && worst <= 1, 'pack round trip within 1/255: ' + worst);
+  ok(P2[0].tags.includes('My Pack!') && P2[0].tags.includes('Brad'), 'pack import tags name + author');
+
+  // GLSL arrays
+  const a2 = F.exportText('glslarr', L[0], { n: 8, glslArr: 'webgl2' }), a1 = F.exportText('glslarr', L[0], { n: 8, glslArr: 'webgl1' });
+  ok(/const vec3 RGB_TWO\[8\] = vec3\[8\]\(/.test(a2) && (a2.match(/vec3\(/g) || []).length === 8, 'glsl array webgl2: 8 entries');
+  ok(/uniform vec3 uRgbTwo\[8\];/.test(a1) && /k < 7/.test(a1) && /new Float32Array/.test(a1), 'glsl array webgl1: uniform + loop + JS');
 }
 
 console.log(`${pass} passed, ${fail} failed`);

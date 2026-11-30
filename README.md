@@ -1,6 +1,6 @@
 # Iris — gradient workshop & shared library
 
-**v1.4.1** · live at <https://snicker02.github.io/Iris/>
+**v1.5.0** · live at <https://snicker02.github.io/Iris/>
 
 Iris builds, generates, analyses and exports gradients. It also keeps a **shared gradient library** that
 every app on snicker02.github.io can read. Save a gradient once, then pick it in Kyma, Catoptron, Campfire or any
@@ -81,15 +81,21 @@ interference, and gradient-mapping your own image. The preview also has repeat, 
 | Format | Export | Import |
 |---|---|---|
 | Iris JSON (single or library bundle) | ✓ | ✓ |
+| Iris pack JSON (`[name, base64 RGB×256]` items, the format of `packs/`) | ✓ (Library → Export many) | ✓ |
 | CSS `linear-gradient` — baked stops, or native `in oklab` / `in oklch longer hue` | ✓ | ✓ |
 | PNG strip (256–4096 px) | ✓ | ✓ (any thin strip image) |
 | GLSL ES 1.00 function — OKLab mix in-shader, sRGB mix, or cosine palette (least-squares fit) | ✓ | |
-| JWildfire / flam3 `<palette>` XML | ✓ | ✓ (multi-flame files too) |
-| UltraFractal / JWildfire `.ugr` | ✓ | ✓ (many gradients per file) |
+| GLSL array — WebGL2 `const vec3[N]`, or WebGL1 uniform array with the JS upload code | ✓ | |
+| JWildfire / flam3 / Apophysis `<palette>` XML | ✓ | ✓ (multi-flame files too) |
+| UltraFractal / JWildfire / Apophysis `.ugr` | ✓ | ✓ (many gradients per file) |
 | Fractint / JWildfire `.map` | ✓ | ✓ |
 | GIMP / Krita `.ggr` | ✓ | ✓ (all segment types; HSV segments approximated) |
 | Godot 4 `Gradient` `.tres` (uses `interpolation_color_space = OKLab` when exact) | ✓ | ✓ |
-| SVG `linearGradient` | ✓ | ✓ |
+| SVG `linearGradient` (Krita saves its stop gradients this way) | ✓ | ✓ |
+| Photoshop `.grd` (version 5 — Photoshop 6 and later, Photopea) | | ✓ (many per file; RGB, HSB, CMYK, Lab, grey, foreground/background stops, opacity stops, midpoints; noise gradients skipped) |
+| Krita `.kpl` / GIMP `.gpl` palettes | | ✓ (a gradient through the swatches) |
+| `.zip` of any of the above | ✓ (Export many: .map, .ggr or PNG files) | ✓ |
+| CSS for a whole collection (one class per gradient) | ✓ (Export many) | |
 | JS hex array, Python/matplotlib colormap, hex list | ✓ | hex list |
 
 ## Using the shared library in another app
@@ -138,7 +144,8 @@ engine/         pure modules (no DOM except formats.toPNG)
   gradient.js   model, interpolation (spaces, hue paths, monotone spline, midpoints, premultiplied alpha), operations
   analysis.js   perceptual profile, uniformize, simplify, cosine least-squares fit
   generators.js procedural generators + image extraction
-  formats.js    every import / export
+  formats.js    every text import / export
+  binformats.js Photoshop .grd, Krita .kpl, zip read/write
   presets.js    built-in collection
 ui/             preview.js (WebGL1), editor.js (stop bar), tabs.js (phone layout)
 shared/gradients.js   the cross-app library client
@@ -155,6 +162,7 @@ no folder argument. The tests fail if `packs/iris-builtins.json` is out of sync.
 
 ## Changelog
 
+- **1.5.0** — imports Photoshop `.grd`, Krita `.kpl`, GIMP `.gpl`, Iris pack files and `.zip` bundles; exports GLSL arrays (WebGL2 / WebGL1); **Export many** turns your library, favourites or the listed collection into JSON, a shareable pack, `.ugr`, `.map` / `.ggr` / PNG zips or one CSS file.
 - **1.4.1** — shared client 1.2.0: `random()`, `rgb()`, `buttons()` and `saveLut()` helpers for apps.
 - **1.4.0** — 🎲 Random button (and R key) in the Library. It picks from the current collection and search.
 - **1.3.0** — 1,514 more gradients: Andreas, C-91 (5 packs), Cadmonia, Phraktalous' H.R. Giger and Tatasz (6 packs).

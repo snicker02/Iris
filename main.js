@@ -7,12 +7,12 @@ import * as G from './engine/gradient.js';
 import { profile, stats, evenOutStops, evenOutResample, simplify } from './engine/analysis.js';
 import { GENERATORS, defaults, fromImage, COSINE_PRESETS } from './engine/generators.js';
 import { builtins, CATEGORIES } from './engine/presets.js';
-import { EXPORTS, exportText, serialize, deserialize, importText, importStripPixels, toPNG, toUGR, bundle, slug, fromLutBytes } from './engine/formats.js';
+import { EXPORTS, exportText, serialize, deserialize, importText, importBytes, importStripPixels, toPNG, toUGR, toPack, writeZip, bundle, slug, fromLutBytes } from './engine/formats.js';
 import { Preview, attachNav } from './ui/preview.js';
 import { BarEditor } from './ui/editor.js';
 import { setupTabs } from './ui/tabs.js';
 
-export const VERSION = '1.4.1';
+export const VERSION = '1.5.0';
 const $ = id => document.getElementById(id);
 const SG = window.SnickerGradients;
 const COARSE = matchMedia('(pointer: coarse)').matches;
@@ -597,8 +597,7 @@ function wireLibrary() {
     delArm = 0; $('libDelete').textContent = 'Delete current';
     SG.remove(S.g.id); S.g.fav = false; toast(`Deleted “${S.g.name}” from your library (still open here)`); renderHeader();
   };
-  $('libExportJson').onclick = () => { const all = SG.list().map(fromRecord); if (!all.length) return toast('Library is empty'); download(new Blob([bundle(all)], { type: 'application/json' }), 'iris-library.json'); };
-  $('libExportUgr').onclick = () => { const all = SG.list().map(fromRecord); if (!all.length) return toast('Library is empty'); download(new Blob([toUGR(all)], { type: 'text/plain' }), 'iris-library.ugr'); };
+  wireBulk();
   SG.onChange(() => {
     buildCollSelect(); renderChips(); renderHeader();
     if (libQuiet) { libQuiet = false; return; }
@@ -659,7 +658,7 @@ let exUrl = null;
 function renderExport() {
   const id = $('exFormat').value, ex = EXPORTS.find(e => e.id === id);
   const show = (w, on) => { if ($(w).hidden === on) $(w).hidden = !on; };
-  show('exNWrap', ex.opts.includes('n')); show('exCssWrap', ex.opts.includes('cssMode')); show('exGlslWrap', ex.opts.includes('glslMode'));
+  show('exNWrap', ex.opts.includes('n')); show('exCssWrap', ex.opts.includes('cssMode')); show('exGlslWrap', ex.opts.includes('glslMode')); show('exGlslArrWrap', ex.opts.includes('glslArr'));
   show('exWWrap', ex.opts.includes('w')); show('exHWrap', ex.opts.includes('h'));
   const isPng = id === 'png';
   if ($('exOut').hidden !== isPng) $('exOut').hidden = isPng; if ($('exImg').hidden === isPng) $('exImg').hidden = !isPng;
@@ -667,7 +666,7 @@ function renderExport() {
     toPNG(S.g, +$('exW').value, +$('exH').value).then(b => { if (exUrl) URL.revokeObjectURL(exUrl); exUrl = URL.createObjectURL(b); $('exImg').src = exUrl; });
     return;
   }
-  try { $('exOut').value = exportText(id, S.g, { n: +$('exN').value, cssMode: $('exCss').value, glslMode: $('exGlsl').value }); }
+  try { $('exOut').value = exportText(id, S.g, { n: +$('exN').value, cssMode: $('exCss').value, glslMode: $('exGlsl').value, glslArr: $('exGlslArr').value }); }
   catch (e) { $('exOut').value = '// ' + e.message; }
 }
 function download(blob, name) {
@@ -679,7 +678,7 @@ function download(blob, name) {
 function wireExport() {
   $('exFormat').innerHTML = EXPORTS.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
   $('exFormat').value = LS.get('iris.exFormat', 'css');
-  ['exFormat', 'exN', 'exCss', 'exGlsl', 'exW', 'exH'].forEach(id => $(id).addEventListener('change', () => { LS.set('iris.exFormat', $('exFormat').value); renderExport(); }));
+  ['exFormat', 'exN', 'exCss', 'exGlsl', 'exGlslArr', 'exW', 'exH'].forEach(id => $(id).addEventListener('change', () => { LS.set('iris.exFormat', $('exFormat').value); renderExport(); }));
   $('exCopy').onclick = async () => {
     try {
       if ($('exFormat').value === 'png') {
@@ -698,6 +697,46 @@ function wireExport() {
     if (!window.SnickerShelf) { toast('Shelf not available offline'); return; }
     window.SnickerShelf.put(toPNG(S.g, +$('exW').value || 1024, +$('exH').value || 64), { app: 'Iris', name: S.g.name + '.png', params: serialize(S.g) })
       .then(() => toast('PNG strip on the Shelf')).catch(e => toast(e.message));
+  };
+}
+
+// ───────────────────────── export many ─────────────────────────
+async function bulkGradients() {
+  const scope = $('bulkScope').value;
+  if (scope === 'mine') return SG.list().map(fromRecord);
+  if (scope === 'fav') return SG.list().filter(r => r.fav).map(fromRecord);
+  return (await listedItems()).list.map(itemToGradient);
+}
+function bulkUi() {
+  const f = $('bulkFormat').value;
+  $('bulkNameWrap').hidden = $('bulkAuthorWrap').hidden = f !== 'pack';
+  LS.set('iris.bulk', { scope: $('bulkScope').value, format: f });
+}
+function wireBulk() {
+  const saved = LS.get('iris.bulk', {});
+  if (saved.scope) $('bulkScope').value = saved.scope;
+  if (saved.format) $('bulkFormat').value = saved.format;
+  ['bulkScope', 'bulkFormat'].forEach(id => $(id).addEventListener('change', bulkUi));
+  bulkUi();
+  $('bulkGo').onclick = async () => {
+    const list = await bulkGradients(), f = $('bulkFormat').value;
+    if (!list.length) return toast('Nothing to export');
+    const scope = $('bulkScope').value, base = scope === 'listed' ? 'iris-' + slug($('libColl') && $('libColl').selectedOptions[0] ? $('libColl').selectedOptions[0].textContent.replace(/\s*\([\d,]+\)$/, '') : 'list').replace(/_/g, '-') : scope === 'fav' ? 'iris-favourites' : 'iris-library';
+    const n = list.length, files = ext => list.map(g => ({ name: `${slug(g.name)}.${ext}`, data: exportText(ext, g, { n: 32 }) }));
+    if (f === 'json') download(new Blob([bundle(list)], { type: 'application/json' }), base + '.json');
+    else if (f === 'ugr') download(new Blob([toUGR(list)], { type: 'text/plain' }), base + '.ugr');
+    else if (f === 'css') download(new Blob([list.map(g => `/* ${g.name} */\n.${slug(g.name).replace(/_/g, '-')} { ${exportText('css', g, { n: 32, cssMode: 'baked' }).replace(/^\/\*.*\*\/\n/, '').trim()} }\n`).join('\n')], { type: 'text/css' }), base + '.css');
+    else if (f === 'map' || f === 'ggr') download(new Blob([writeZip(files(f))], { type: 'application/zip' }), `${base}-${f}.zip`);
+    else if (f === 'png') {
+      const out = [];
+      for (const g of list) out.push({ name: `${slug(g.name)}.png`, data: new Uint8Array(await (await toPNG(g, 1024, 64)).arrayBuffer()) });
+      download(new Blob([writeZip(out)], { type: 'application/zip' }), `${base}-png.zip`);
+    } else if (f === 'pack') {
+      const p = toPack(list, { name: $('bulkName').value || $('bulkName').placeholder, author: $('bulkAuthor').value });
+      download(new Blob([p.json], { type: 'application/json' }), p.slug + '.json');
+      $('bulkNote').innerHTML = `Saved <code>${escH(p.slug)}.json</code> (${n} gradients). To publish it as an Iris collection, put it in <code>packs/</code> and add this to <code>packs/index.json</code>: <code>${escH(JSON.stringify(p.index))}</code>`;
+    }
+    toast(`Exported ${n} gradient${n === 1 ? '' : 's'}`);
   };
 }
 
@@ -729,8 +768,12 @@ async function importFile(f) {
     }
     return;
   }
-  const text = await f.text();
-  takeGradients(importText(text, f.name), f.name);
+  const list = await importBytes(new Uint8Array(await f.arrayBuffer()), f.name);
+  takeGradients(list, f.name);
+  const notes = [];
+  if (list.skippedNoise) notes.push(`${list.skippedNoise} noise gradient${list.skippedNoise === 1 ? '' : 's'} skipped (Photoshop generates those, it doesn't store colours)`);
+  if (list.skipped && list.skipped.length) notes.push(`${list.skipped.length} file${list.skipped.length === 1 ? '' : 's'} in the zip not recognised`);
+  if (notes.length) $('imMsg').textContent += ' ' + notes.join('; ') + '.';
 }
 async function importFiles(files) {
   for (const f of files) { try { await importFile(f); } catch (e) { toast(`${f.name}: ${e.message}`, 4000); $('imMsg').textContent = `${f.name}: ${e.message}`; } }
