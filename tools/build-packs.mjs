@@ -77,7 +77,7 @@ const RULES = [
 ];
 // original sources outrank collections that re-host them (the open scientific sets come before Visions of Chaos)
 const AUTHOR_ORDER = ['Iris', 'Lea Wiggins', 'RK', 'Jane', 'Andreas', 'C-91', 'Cadmonia', 'Phraktalous', 'Tatasz',
-  'Fabio Crameri', 'Kristen M. Thyng', 'Peter Kovesi', 'Ellert van der Velden', 'Open-source plotting', 'itmeo', 'uiGradients community', VOC];
+  'Fabio Crameri', 'Kristen M. Thyng', 'Peter Kovesi', 'Ellert van der Velden', 'Open-source plotting', 'itmeo', 'uiGradients community', VOC, 'cpt-city'];   // cpt-city (an archive of everything) last
 const rank = a => { const i = AUTHOR_ORDER.indexOf(a); return i < 0 ? 90 : i; };
 
 function classify(rel) {

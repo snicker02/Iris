@@ -1,6 +1,6 @@
 # Iris — gradient workshop & shared library
 
-**v1.6.1** · live at <https://snicker02.github.io/Iris/>
+**v1.6.2** · live at <https://snicker02.github.io/Iris/>
 
 Iris builds, generates, analyses and exports gradients. It also keeps a **shared gradient library** that
 every app on snicker02.github.io can read. Save a gradient once, then pick it in Kyma, Catoptron, Campfire or any
@@ -55,7 +55,7 @@ chroma (or the reverse), and mutations (a mix with a small hue turn and chroma c
 
 Your own gradients sit alongside them. Starring a built-in saves a copy.
 
-**Collections:** 7,217 gradients from community and open-licence packs, with full 256-colour fidelity:
+**Collections:** 13,421 gradients from community and open-licence packs, with full 256-colour fidelity:
 - **Lea Wiggins:** 1 of a Kind, 2014, Crystal, Eyecandy, Fave Gradients, Glass, Glitterato, Holographics, KPT, Madeira, Material Girl, Opals, Pigments of Imagination, Prizm, Reds, Saturated Multicolors, Visual Assault
 - **RK:** Alien Crypt, Gemstone, Neon Brite
 - **Jane:** Jane's Jux
@@ -78,10 +78,18 @@ Your own gradients sit alongside them. Starring a built-in saves a copy.
 - **itmeo:** WebGradients (167 of the 180; the ones built from blend modes or layers aren't single gradients), MIT
 - **uiGradients community:** uiGradients, MIT
 
+- **cpt-city** (J.J. Green's colour-gradient archive, <https://phillips.shef.ac.uk/pub/cpt-city/>): 6,204 gradients in 25
+  packs — artist collections from Nevit Dilmen, Gacruxa, ElvenSword, J.J. Green, Blackheartedwolf, Peggy Jentoft, Meghan
+  Miller, Michele Albert, David Gowers, Sarah Davison, Alan Horkan, Loadboy, Nicholas Rougeux, onecondcanadian,
+  Ingerlise, GoSquared, Restless Concepts, Piecrust Design, Hult, Jim Mossman, Rafi, Diane Simoni and the GIMP team,
+  plus **Science & maps** (scientific, elevation and bathymetry schemes) and a Miscellany. Each folder keeps its own
+  licence — see [CREDITS-cpt-city.md](CREDITS-cpt-city.md). NonCommercial folders, ESRI's set and the Fractint maps
+  are left out. Rebuilt with `tools/build-cpt-city.mjs` from cpt-city's GIMP-gradient package.
+
 The open-licence packs are rebuilt from their published sources with `tools/build-open-packs.py` (it lists every
 source and licence); ColorBrewer, MATLAB/Tableau (unknown licence) and categorical swatch sets are left out.
 
-Pick a collection from the dropdown, or choose **Everything** and search across all 7,294. **🎲 Random** (or the R key) opens a random gradient from whatever is listed: the chosen collection, narrowed by the search. Everything downloads all collections, about 7.3 MB, the first time you open it. Cards load as you scroll.
+Pick a collection from the dropdown, or choose **Everything** and search across all 13,498. **🎲 Random** (or the R key) opens a random gradient from whatever is listed: the chosen collection, narrowed by the search. Everything downloads all collections, about 13.5 MB, the first time you open it. Cards load as you scroll.
 **Sort** any listing by name, hue, lightness, contrast, colourfulness or newest saved. **Has colour…** keeps only
 gradients that pass close to a colour you pick (closest first). **≈ Similar** lists the 120 gradients from every
 collection that look most like the one you're editing — compared as 32 OKLab samples, forwards or reversed, with
@@ -191,6 +199,7 @@ no folder argument. The tests fail if `packs/iris-builtins.json` is out of sync.
 
 ## Changelog
 
+- **1.6.2** — 6,204 gradients from the **cpt-city** archive in 25 packs, with per-folder credits and licences (CREDITS-cpt-city.md). Shared client 1.2.1: browsers no longer keep a stale collection list — the index is revalidated on every visit and each collection file is cached under its size, so new or rebuilt collections show up straight away.
 - **1.6.1** — 819 more gradients in six open-licence collections: Crameri's Scientific Colour Maps, cmocean, Colorcet, CMasher, more scientific maps (Tol, matplotlib, Turbo…), WebGradients and uiGradients.
 - **1.6.0** — library **sort**, **search by colour** and **≈ Similar**; **blend & breed** two gradients; **Newton** and **fractal flame** preview scenes; your own image for Image map from the preview bar; **Preview still** PNG at 2K–8K.
 - **1.5.0** — imports Photoshop `.grd`, Krita `.kpl`, GIMP `.gpl`, Iris pack files and `.zip` bundles; exports GLSL arrays (WebGL2 / WebGL1); **Export many** turns your library, favourites or the listed collection into JSON, a shareable pack, `.ugr`, `.map` / `.ggr` / PNG zips or one CSS file.
