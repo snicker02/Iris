@@ -3,6 +3,7 @@
 //
 //   node tools/build-packs.mjs <source-folder> [more folders…]   (rebuilds every pack found in them)
 //   node tools/build-packs.mjs                                    (re-bakes iris-builtins, dedupes, rebuilds the index)
+//   (the openly licensed packs — scientific maps, uiGradients, WebGradients — come from tools/build-open-packs.py)
 //
 // Each pack is JSON: { slug, name, author, items: [[name, base64 RGB×256], …] }
 // packs/index.json lists every pack in packs/, so packs built from different folders on different days coexist.
@@ -74,7 +75,9 @@ const RULES = [
   [/saturated/i, 'lea-saturated', 'Saturated Multicolors', 'Lea Wiggins'],
   [/visual assault/i, 'lea-visual-assault', 'Visual Assault', 'Lea Wiggins'],
 ];
-const AUTHOR_ORDER = ['Iris', 'Lea Wiggins', 'RK', 'Jane', 'Andreas', 'C-91', 'Cadmonia', 'Phraktalous', 'Tatasz', VOC];
+// original sources outrank collections that re-host them (the open scientific sets come before Visions of Chaos)
+const AUTHOR_ORDER = ['Iris', 'Lea Wiggins', 'RK', 'Jane', 'Andreas', 'C-91', 'Cadmonia', 'Phraktalous', 'Tatasz',
+  'Fabio Crameri', 'Kristen M. Thyng', 'Peter Kovesi', 'Ellert van der Velden', 'Open-source plotting', 'itmeo', 'uiGradients community', VOC];
 const rank = a => { const i = AUTHOR_ORDER.indexOf(a); return i < 0 ? 90 : i; };
 
 function classify(rel) {
