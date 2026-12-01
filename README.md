@@ -199,7 +199,7 @@ no folder argument. The tests fail if `packs/iris-builtins.json` is out of sync.
 
 ## Changelog
 
-- **1.6.2** — 6,204 gradients from the **cpt-city** archive in 25 packs, with per-folder credits and licences (CREDITS-cpt-city.md).
+- **1.6.2** — 6,204 gradients from the **cpt-city** archive in 25 packs, with per-folder credits and licences (CREDITS-cpt-city.md). Shared client 1.2.1: browsers no longer keep a stale collection list — the index is revalidated on every visit and each collection file is cached under its size, so new or rebuilt collections show up straight away.
 - **1.6.1** — 819 more gradients in six open-licence collections: Crameri's Scientific Colour Maps, cmocean, Colorcet, CMasher, more scientific maps (Tol, matplotlib, Turbo…), WebGradients and uiGradients.
 - **1.6.0** — library **sort**, **search by colour** and **≈ Similar**; **blend & breed** two gradients; **Newton** and **fractal flame** preview scenes; your own image for Image map from the preview bar; **Preview still** PNG at 2K–8K.
 - **1.5.0** — imports Photoshop `.grd`, Krita `.kpl`, GIMP `.gpl`, Iris pack files and `.zip` bundles; exports GLSL arrays (WebGL2 / WebGL1); **Export many** turns your library, favourites or the listed collection into JSON, a shareable pack, `.ugr`, `.map` / `.ggr` / PNG zips or one CSS file.
