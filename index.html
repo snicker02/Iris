@@ -6,7 +6,7 @@
   <title>Iris — gradient workshop &amp; library</title>
   <meta name="description" content="Iris: build, generate, analyse and export gradients. A shared gradient library for every snicker02 app.">
   <meta name="theme-color" content="#0b0d13">
-  <link rel="stylesheet" href="style.css?v=1.6.1">
+  <link rel="stylesheet" href="style.css?v=1.6.2">
   <meta name="application-name" content="Iris">
 <script src="snicker-ui.js?v=1.0.1"></script>
 <!-- GoatCounter analytics (privacy-friendly, no cookies) -->
@@ -15,7 +15,7 @@
 </head>
 <body>
   <header id="top">
-    <div class="brand"><span class="logo" aria-hidden="true"></span><b>Iris</b><span class="sub">gradient workshop</span><span class="ver">v1.6.1</span></div>
+    <div class="brand"><span class="logo" aria-hidden="true"></span><b>Iris</b><span class="sub">gradient workshop</span><span class="ver">v1.6.2</span></div>
     <input id="gName" type="text" spellcheck="false" aria-label="Gradient name" value="Untitled">
     <div class="acts">
       <button id="bUndo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
@@ -209,7 +209,7 @@
         <div class="group">
           <div class="ghead"><b>Your library</b><span class="sp"></span><span class="note" id="libCount"></span></div>
           <p class="note">Saved gradients live in this browser and are shared with every snicker02 app that loads <code>shared/gradients.js</code>. Those apps' pickers also offer all the collections below.</p>
-          <p class="note">Gradient collections by <b>Lea Wiggins</b>, <b>RK</b>, <b>Jane</b> (Jane's Jux), <b>Andreas</b>, <b>C-91</b>, <b>Cadmonia</b>, <b>Phraktalous</b> (H.R. Giger) and <b>Tatasz</b>, converted from their UltraFractal / Apophysis / JWildfire releases, plus the <b>Visions of Chaos</b> palette library (Softology), which gathers palettes from many fractal artists and tools — including the classic flam3 / Apophysis set. Also the openly licensed <b>Scientific Colour Maps</b> (Fabio Crameri, MIT), <b>cmocean</b> (Kristen M. Thyng, MIT), <b>Colorcet</b> (Peter Kovesi, CC BY 4.0), <b>CMasher</b> (Ellert van der Velden, BSD), more scientific maps (Paul Tol, matplotlib, Turbo and others), <b>WebGradients</b> (itmeo, MIT) and <b>uiGradients</b> (MIT).</p>
+          <p class="note">Gradient collections by <b>Lea Wiggins</b>, <b>RK</b>, <b>Jane</b> (Jane's Jux), <b>Andreas</b>, <b>C-91</b>, <b>Cadmonia</b>, <b>Phraktalous</b> (H.R. Giger) and <b>Tatasz</b>, converted from their UltraFractal / Apophysis / JWildfire releases, plus the <b>Visions of Chaos</b> palette library (Softology), which gathers palettes from many fractal artists and tools — including the classic flam3 / Apophysis set. Also the openly licensed <b>Scientific Colour Maps</b> (Fabio Crameri, MIT), <b>cmocean</b> (Kristen M. Thyng, MIT), <b>Colorcet</b> (Peter Kovesi, CC BY 4.0), <b>CMasher</b> (Ellert van der Velden, BSD), more scientific maps (Paul Tol, matplotlib, Turbo and others), <b>WebGradients</b> (itmeo, MIT) and <b>uiGradients</b> (MIT). The <b>cpt-city</b> packs come from J.J. Green's gradient archive; every artist keeps their licence — see <a href="https://github.com/snicker02/Iris/blob/main/CREDITS-cpt-city.md" target="_blank" rel="noopener">CREDITS-cpt-city.md</a>.</p>
           <div class="btns">
             <button id="libSaveCopy">Save as copy</button>
             <button id="libDelete" class="danger">Delete current</button>
@@ -299,15 +299,15 @@ SnickerGradients.texture(gl, g, myTex);   // 256×1 LUT
 // GLSL: SnickerGradients.GLSL → iris_lut(uLut, t)</pre>
         </div>
       </section>
-      <footer id="credit">Created with help from Claude AI · Iris v1.6.1 · MIT © Brad Stefanov (snicker02)</footer>
+      <footer id="credit">Created with help from Claude AI · Iris v1.6.2 · MIT © Brad Stefanov (snicker02)</footer>
     </aside>
   </main>
 
   <div id="toast" role="status" aria-live="polite"></div>
   <div id="dropMask"><b>Drop gradient files or an image</b></div>
 
-  <script src="shared/gradients.js?v=1.6.1"></script>
+  <script src="shared/gradients.js?v=1.6.2"></script>
   <script src="https://snicker02.github.io/shared/bridge.js" async id="shelfScript" onerror="window.__shelfFail = true"></script>
-  <script type="module" src="main.js?v=1.6.1"></script>
+  <script type="module" src="main.js?v=1.6.2"></script>
 </body>
 </html>
