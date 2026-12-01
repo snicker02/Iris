@@ -254,6 +254,55 @@
    "bytes": 103424
   },
   {
+   "slug": "sci-crameri",
+   "name": "Scientific Colour Maps",
+   "author": "Fabio Crameri",
+   "count": 40,
+   "bytes": 41577
+  },
+  {
+   "slug": "sci-cmocean",
+   "name": "cmocean",
+   "author": "Kristen M. Thyng",
+   "count": 24,
+   "bytes": 24976
+  },
+  {
+   "slug": "sci-colorcet",
+   "name": "Colorcet (CET)",
+   "author": "Peter Kovesi",
+   "count": 67,
+   "bytes": 69999
+  },
+  {
+   "slug": "sci-cmasher",
+   "name": "CMasher",
+   "author": "Ellert van der Velden",
+   "count": 53,
+   "bytes": 55126
+  },
+  {
+   "slug": "sci-more",
+   "name": "More scientific maps",
+   "author": "Open-source plotting",
+   "count": 102,
+   "bytes": 107530
+  },
+  {
+   "slug": "webgradients",
+   "name": "WebGradients",
+   "author": "itmeo",
+   "count": 167,
+   "bytes": 174338
+  },
+  {
+   "slug": "uigradients",
+   "name": "uiGradients",
+   "author": "uiGradients community",
+   "count": 371,
+   "bytes": 386451
+  },
+  {
    "slug": "voc-carr",
    "name": "Carr",
    "author": "Visions of Chaos",
@@ -306,15 +355,15 @@
    "slug": "voc-misc-a-l",
    "name": "Miscellany A–L",
    "author": "Visions of Chaos",
-   "count": 688,
-   "bytes": 719186
+   "count": 685,
+   "bytes": 716063
   },
   {
    "slug": "voc-misc-m-z",
    "name": "Miscellany M–Z",
    "author": "Visions of Chaos",
-   "count": 390,
-   "bytes": 407720
+   "count": 388,
+   "bytes": 405641
   },
   {
    "slug": "voc-noise",

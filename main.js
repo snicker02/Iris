@@ -1,4 +1,4 @@
-// Iris v1.6.0 — gradient workshop & shared library for snicker02.github.io
+// Iris v1.6.1 — gradient workshop & shared library for snicker02.github.io
 // © Brad Stefanov (snicker02) — MIT
 import {
   hex, parseColor, srgbToOklch, oklchToSrgb, maxChroma, simulateCVD, contrastRatio, rng, clamp01,
@@ -14,7 +14,7 @@ import { setupTabs } from './ui/tabs.js';
 import { signature, distance, colourDistance, sortItems, SORTS, blend, breed } from './engine/similar.js';
 import { srgbToOklab } from './engine/color.js';
 
-export const VERSION = '1.6.0';
+export const VERSION = '1.6.1';
 const $ = id => document.getElementById(id);
 const SG = window.SnickerGradients;
 const COARSE = matchMedia('(pointer: coarse)').matches;
