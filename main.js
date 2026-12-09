@@ -1,4 +1,4 @@
-// Iris v1.6.2 — gradient workshop & shared library for snicker02.github.io
+// Iris v2.0.0 — gradient workshop & shared library for snicker02.github.io
 // © Brad Stefanov (snicker02) — MIT
 import {
   hex, parseColor, srgbToOklch, oklchToSrgb, maxChroma, simulateCVD, contrastRatio, rng, clamp01,
@@ -10,11 +10,10 @@ import { builtins, CATEGORIES } from './engine/presets.js';
 import { EXPORTS, exportText, serialize, deserialize, importText, importBytes, importStripPixels, toPNG, toUGR, toPack, writeZip, bundle, slug, fromLutBytes } from './engine/formats.js';
 import { Preview, attachNav } from './ui/preview.js';
 import { BarEditor } from './ui/editor.js';
-import { setupTabs } from './ui/tabs.js';
 import { signature, distance, colourDistance, sortItems, SORTS, blend, breed } from './engine/similar.js';
 import { srgbToOklab } from './engine/color.js';
 
-export const VERSION = '1.6.2';
+export const VERSION = '2.0.0';
 const $ = id => document.getElementById(id);
 const SG = window.SnickerGradients;
 const COARSE = matchMedia('(pointer: coarse)').matches;
@@ -83,7 +82,7 @@ function gesture(el, onInput, label) {
 }
 
 // ───────────────────────── rendering ─────────────────────────
-let pv = null, editor = null, tabs = null;
+let pv = null, editor = null;
 let slowT = 0, saveT = 0;
 function live() {   // cheap refresh while dragging
   editor.render();
@@ -118,6 +117,7 @@ function pushLut() {
 function renderHeader() {
   if (document.activeElement !== $('gName')) $('gName').value = S.g.name;
   $('bUndo').disabled = !S.hist.length; $('bRedo').disabled = !S.redo.length;
+  if (window.__kit) window.__kit.syncHistory();
   $('bFav').classList.toggle('on', !!S.g.fav); $('bFav').textContent = S.g.fav ? '★' : '☆';
   $('bSave').textContent = isMine(S.g) ? 'Save' : 'Save to library';
   $('libDelete').disabled = !isMine(S.g);
@@ -415,6 +415,20 @@ function wireBlend() {
 }
 
 // ───────────────────────── preview still ─────────────────────────
+// for the snicker-kit glue (kit-glue.js): the preview at W × H with the real colours, undo state, library refresh
+window.irisKit = {
+  size: () => { const c = $('gl'); return [c.width, c.height]; },
+  maxStill: () => (pv ? pv.maxStill() : 0),
+  async still(W, H, onProgress) {
+    if (!pv) throw new Error('The preview needs WebGL');
+    const cvd = S.cvd; if (cvd !== 'none') { S.cvd = 'none'; pushLut(); }
+    try { return await pv.still(W, H, onProgress); }
+    finally { if (cvd !== 'none') { S.cvd = cvd; pushLut(); } }
+  },
+  history: () => ({ undo: S.hist.length > 0, redo: S.redo.length > 0 }),
+  undo: () => undo(), redo: () => redo(),
+  onSwitch: () => setTimeout(() => { slow(); libCheckSoon(); }, 0),
+};
 function wireStill() {
   $('stGo').onclick = async () => {
     if (!pv) { toast('The preview needs WebGL'); return; }
@@ -884,7 +898,7 @@ async function importFile(f) {
       takeGradients([g], f.name);
     } else {
       await setImage(f, f.name); extract();
-      if (tabs && tabs.tabbed) tabs.show('generate');
+      if (window.__kit) window.__kit.openSection('generate');
       toast('Image loaded — gradient extracted (Generate → From an image)');
     }
     return;
@@ -1014,7 +1028,6 @@ function boot() {
   wireStop(); wireTransforms(); buildGen(); wireImage(); wireBlend(); wireLibrary(); wireExport(); wireStill(); wireImport(); wireKeys();
   $('bUndo').onclick = undo; $('bRedo').onclick = redo; $('bSave').onclick = saveCurrent;
   $('bFav').onclick = () => { S.g.fav = !S.g.fav; saveCurrent(); };
-  tabs = setupTabs($('panel'), 'iris.tab', () => setTimeout(() => { slow(); libCheckSoon(); }, 0));
   buildCollSelect();
   renderLibrary();
   loadIndex();
