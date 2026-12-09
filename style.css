@@ -154,37 +154,30 @@ input[type=range] { width: 100%; accent-color: var(--accent); background: transp
 #exImg { width: 100%; height: 40px; border-radius: 6px; image-rendering: pixelated; object-fit: fill; }
 
 #credit { color: var(--dim); font-size: 11px; text-align: center; padding: 14px 4px 4px; }
-body.tabbed #credit { flex: 0 0 auto; padding: 4px; font-size: 10px; }
+
 #toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #0e1118; border: 1px solid rgba(56,226,199,.5); color: var(--fg); border-radius: 9px; padding: 8px 14px; opacity: 0; pointer-events: none; transition: opacity .18s; z-index: 50; max-width: 90vw; }
 #toast.on { opacity: 1; }
 #dropMask { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(11,13,19,.8); border: 3px dashed var(--accent); z-index: 40; font-size: 18px; }
 body.dropping #dropMask { display: flex; }
 
-/* ── phone: docked view + tabs (toggled by JS on body.tabbed) ── */
-.ptabs { display: none; }
-body.tabbed #top { overflow-x: auto; scrollbar-width: none; padding: 6px 8px; gap: 6px; }
-body.tabbed #top::-webkit-scrollbar { display: none; }
-body.tabbed .sub, body.tabbed .ver, body.tabbed .hint, body.tabbed .edHint { display: none; }
-body.tabbed #gName { min-width: 110px; max-width: 160px; }
-body.tabbed #app { flex-direction: column; }
-body.tabbed #view { flex: 0 0 auto; height: 50dvh; padding: 6px; gap: 6px; }
-body.tabbed #editor { padding: 6px 16px 2px; }
-body.tabbed .barwrap { height: 34px; }
-body.tabbed #panel { width: auto; flex: 1 1 auto; min-height: 0; border-left: 0; padding: 0 8px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; overflow: hidden; }
-body.tabbed .ptabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 6px 0; flex: 0 0 auto; }
-body.tabbed .ptabs::-webkit-scrollbar { display: none; }
-body.tabbed .ptabs button { border-radius: 999px; flex: 0 0 auto; padding: 5px 14px; }
-body.tabbed .ptabs button.on { background: var(--accent); color: #051614; border-color: var(--accent); font-weight: 600; }
-body.tabbed #panel > .sec { display: none; }
-body.tabbed #panel > .sec.tabon { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: 0; }
-body.tabbed #panel > .sec.tabon > h2 { display: none; }
-body.tabbed .lgrid { max-height: none; overflow: visible; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
-@media (orientation: landscape) {
-  body.tabbed #app { flex-direction: row; }
-  body.tabbed #view { height: auto; flex: 1 1 auto; }
-  body.tabbed #panel { flex: 0 0 300px; width: 300px; border-left: 1px solid var(--line); }
-  body.tabbed #top { padding: 4px 8px; }
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 @media (pointer: coarse) {
   input[type=range] { min-height: 28px; }
   input[type=range]::-webkit-slider-thumb { width: 22px; height: 22px; }
@@ -198,3 +191,11 @@ body.tabbed .lgrid { max-height: none; overflow: visible; grid-template-columns:
   .md { width: 14px; height: 14px; margin-left: -7px; }
   .vgrid button { height: 40px; }
 }
+
+/* ── snicker-kit: #view (preview + stop editor) is the kit's view; each panel section is a palette (desktop) or a tab (phones) ── */
+.sk-view > #view { position: absolute; inset: 0; }
+body.tabbed .sk-view > #view { padding: 6px; gap: 6px; }
+body.tabbed #stageBar .hint, body.tabbed .edHint { display: none; }
+.sk-legacy.sec { padding: 0; border: 0; }
+.sk-legacy .group { grid-column: 1 / -1; margin: 0; }
+.sk-legacy .lgrid { max-height: 52vh; }
