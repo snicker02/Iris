@@ -140,6 +140,31 @@ export class Preview {
     const gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: true });
     if (!gl) throw new Error('WebGL unavailable');
     this.gl = gl;
+    this._initGL();
+    // GPU context loss (phones reclaim it when the tab is backgrounded): pause, then rebuild the
+    // program and textures, re-upload the gradient and image, and re-accumulate a flame on restore.
+    this.lost = false;
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; });
+    canvas.addEventListener('webglcontextrestored', () => {
+      this._initGL();
+      if (this._lut) this.setLut(this._lut);
+      if (this._img) { const has = this.state.hasImg; this.setImage(this._img); this.state.hasImg = has; }
+      this.acc = null;
+      this.lost = false;
+      this.dirty = true;
+    });
+    this.flame = new Flame((Math.random() * 1e9) | 0); this.acc = null;
+    this.state = { mode: 1, cycles: 1, offset: 0, mirror: false, anim: false, hasImg: false, imgAspect: 1 };
+    this.views = {};   // per-mode camera
+    this.dirty = true; this.t0 = performance.now();
+    this.ro = new ResizeObserver(() => { this.resize(); });
+    this.ro.observe(canvas);
+    this.resize();
+    const loop = () => { requestAnimationFrame(loop); if (this.busy || this.lost) return; if (this.state.mode === 9) this.flameStep(); if (this.dirty || this.state.anim) this.draw(); };
+    requestAnimationFrame(loop);
+  }
+  _initGL() {
+    const gl = this.gl;
     const sh = (t, s) => {
       const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
       if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o));
@@ -166,15 +191,6 @@ export class Preview {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);   // packed values: no filtering
     gl.uniform1i(this.u.uLut, 0); gl.uniform1i(this.u.uImg, 1); gl.uniform1i(this.u.uFlame, 2);
     gl.uniform4f(this.u.uTile, 0, 0, 1, 1); gl.uniform1f(this.u.uFlameGamma, 0.6);
-    this.flame = new Flame((Math.random() * 1e9) | 0); this.acc = null;
-    this.state = { mode: 1, cycles: 1, offset: 0, mirror: false, anim: false, hasImg: false, imgAspect: 1 };
-    this.views = {};   // per-mode camera
-    this.dirty = true; this.t0 = performance.now();
-    this.ro = new ResizeObserver(() => { this.resize(); });
-    this.ro.observe(canvas);
-    this.resize();
-    const loop = () => { requestAnimationFrame(loop); if (this.busy) return; if (this.state.mode === 9) this.flameStep(); if (this.dirty || this.state.anim) this.draw(); };
-    requestAnimationFrame(loop);
   }
   defaultView(mode) {
     return { 1: { cx: -0.6, cy: 0, zoom: 0.42 }, 2: { cx: 0, cy: 0, zoom: 0.55 }, 7: { cx: 0, cy: 0, zoom: 1 }, 8: { cx: 0, cy: 0, zoom: 0.3 }, 9: { cx: 0, cy: 0, zoom: 0.5 } }[mode] || { cx: 0, cy: 0, zoom: 0.6 };
@@ -187,12 +203,14 @@ export class Preview {
     if (this.c.width !== w || this.c.height !== h) { this.c.width = w; this.c.height = h; this.dirty = true; }
   }
   setLut(bytes) {   // Uint8ClampedArray 1024*4
+    this._lut = bytes;
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tLut);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, bytes.length / 4, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length));
     this.dirty = true;
   }
   setImage(img) {
+    this._img = img;
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tImg);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);

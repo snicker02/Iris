@@ -1,6 +1,6 @@
 {
   "name": "iris",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "type": "module",
   "description": "Iris — gradient workshop and shared gradient library for snicker02.github.io",
