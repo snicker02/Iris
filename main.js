@@ -1,11 +1,11 @@
-// Iris v2.0.3 — gradient workshop & shared library for snicker02.github.io
+// Iris v2.1.0 — gradient workshop & shared library for snicker02.github.io
 // © Brad Stefanov (snicker02) — MIT
 import {
   hex, parseColor, srgbToOklch, oklchToSrgb, maxChroma, simulateCVD, contrastRatio, rng, clamp01,
 } from './engine/color.js';
 import * as G from './engine/gradient.js';
 import { profile, stats, evenOutStops, evenOutResample, simplify } from './engine/analysis.js';
-import { GENERATORS, defaults, fromImage, COSINE_PRESETS } from './engine/generators.js';
+import { GENERATORS, GROUP_ORDER, defaults, fromImage, COSINE_PRESETS } from './engine/generators.js';
 import { builtins, CATEGORIES } from './engine/presets.js';
 import { EXPORTS, exportText, serialize, deserialize, importText, importBytes, importStripPixels, toPNG, toUGR, toPack, writeZip, bundle, slug, fromLutBytes } from './engine/formats.js';
 import { Preview, attachNav } from './ui/preview.js';
@@ -13,7 +13,7 @@ import { BarEditor } from './ui/editor.js';
 import { signature, distance, colourDistance, sortItems, SORTS, blend, breed } from './engine/similar.js';
 import { srgbToOklab } from './engine/color.js';
 
-export const VERSION = '2.0.3';
+export const VERSION = '2.1.0';
 const $ = id => document.getElementById(id);
 const SG = window.SnickerGradients;
 const COARSE = matchMedia('(pointer: coarse)').matches;
@@ -262,9 +262,12 @@ function wireTransforms() {
 function genById(id) { return GENERATORS.find(g => g.id === id) || GENERATORS[0]; }
 function buildGen() {
   const sel = $('genMethod');
-  sel.innerHTML = GENERATORS.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+  sel.innerHTML = GROUP_ORDER.map(grp => {
+    const gs = GENERATORS.filter(g => (g.group || 'Classic') === grp);
+    return gs.length ? `<optgroup label="${grp}">${gs.map(g => `<option value="${g.id}">${g.name}</option>`).join('')}</optgroup>` : '';
+  }).join('');
   sel.value = genById(S.genId).id;
-  sel.onchange = () => { S.genId = sel.value; LS.set('iris.gen', S.genId); buildGenParams(); $('variations').textContent = ''; };
+  sel.onchange = () => { S.genId = sel.value; S.genBase = null; LS.set('iris.gen', S.genId); buildGenParams(); $('variations').textContent = ''; };
   buildGenParams();
   $('genRandom').onclick = () => {
     const gen = genById(S.genId);
@@ -272,12 +275,21 @@ function buildGen() {
     S.genP = Object.assign(defaults(gen), gen.random(rng(S.seed)));
     syncGenControls();
     load(makeGen(), 'generate');
+    markGen();
   };
   $('genVariations').onclick = variations;
 }
+// the gradient a generator works from (Banded › Current gradient): whatever was loaded before the generator took over.
+// If S.g changed since the generator last wrote it (load, undo, edit), that new gradient becomes the base.
+function genCtx() {
+  const sig = S.g ? JSON.stringify(S.g.stops) : '';
+  if (!S.genBase || sig !== S.genOut) S.genBase = S.g ? G.clone(S.g) : null;
+  return { base: S.genBase };
+}
+function markGen() { S.genOut = JSON.stringify(S.g.stops); }
 function makeGen() {
   const gen = genById(S.genId);
-  const g = gen.make(S.genP, S.seed);
+  const g = gen.make(S.genP, S.seed, genCtx());
   if ($('genKeepName').checked && S.g) g.name = S.g.name;
   return g;
 }
@@ -294,12 +306,14 @@ function buildGenParams() {
     if (pending === null) pending = JSON.stringify(S.g);
     g.id = S.g.id; g.fav = S.g.fav;
     S.g = G.normalize(g); S.sel = 0; S.lch = null;
+    markGen();
     live();
   };
   const done = () => {
     if (pending === null) return;
     const b = pending; pending = null;
     commit(G.clone(S.g), 'generate', 0, b);
+    markGen();
   };
   gen.params.forEach(p => {
     const row = document.createElement('div');
@@ -333,10 +347,10 @@ function buildGenParams() {
     }
     box.appendChild(row);
   });
-  if (gen.id === 'random' || gen.id === 'drift') {
+  if (gen.seeded) {
     const row = document.createElement('div');
     row.className = 'btns';
-    row.innerHTML = '<button type="button">New seed</button>';
+    row.innerHTML = '<button type="button" title="Same settings, new random seed">🔁 Re-roll</button>';
     row.querySelector('button').onclick = () => { S.seed = (Math.random() * 1e9) | 0; fire(); done(); };
     box.appendChild(row);
   }
@@ -352,14 +366,15 @@ function syncGenControls() {
 function variations() {
   const gen = genById(S.genId), box = $('variations');
   box.textContent = '';
+  const ctx = genCtx();
   for (let i = 0; i < 9; i++) {
     const seed = (Math.random() * 1e9) | 0;
     const P = Object.assign(defaults(gen), gen.random(rng(seed)));
-    const g = gen.make(P, seed);
+    const g = gen.make(P, seed, ctx);
     const b = document.createElement('button');
     b.type = 'button'; b.title = 'Use this variation';
     b.innerHTML = `<i style="background:${G.cssPreview(g, 20)}"></i>`;
-    b.onclick = () => { S.genP = P; S.seed = seed; syncGenControls(); if ($('genKeepName').checked) g.name = S.g.name; load(g, 'variation'); };
+    b.onclick = () => { S.genP = P; S.seed = seed; syncGenControls(); if ($('genKeepName').checked) g.name = S.g.name; load(g, 'variation'); markGen(); };
     box.appendChild(b);
   }
 }

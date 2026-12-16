@@ -81,6 +81,55 @@ GENERATORS.forEach(gen => {
     ok(okStops, 'generator ' + gen.id);
   });
 });
+
+// ── extra generators (2.1.0) ──
+{
+  const gen = id => GENERATORS.find(g => g.id === id);
+  const mk = (id, over, seed = 5, ctx) => gen(id).make(Object.assign(defaults(gen(id)), over || {}), seed, ctx);
+  const at = (g, t) => G.sample(g, t);
+  ['thinfilm', 'emission', 'sky', 'water', 'banded', 'metal', 'noise', 'material'].forEach(id => ok(!!gen(id) && !!gen(id).group, 'extra generator ' + id));
+  // every select option of every extra generator makes a valid gradient
+  ['thinfilm', 'emission', 'sky', 'water', 'banded', 'metal', 'material'].forEach(id => {
+    gen(id).params.filter(p => p.type === 'select').forEach(p => p.options.forEach(o => {
+      const g = mk(id, { [p.key]: o });
+      ok(g.stops.length >= 2 && g.stops.every(s => s.c.every(x => x >= 0 && x <= 1 && isFinite(x))), `${id} ${p.key}=${o}`);
+    }));
+  });
+  const soap = mk('thinfilm', { film: 'Soap bubble', d0: 0, d1: 900 });
+  ok(Math.max(...at(soap, 0).slice(0, 3)) < 0.05, 'thin soap film is black at zero thickness');
+  ok(C.deltaE(at(soap, 0.3), at(soap, 0.5)) > 0.1, 'thin film shows interference colours');
+  const hyd = mk('emission', { el: 'Hydrogen', w0: 380, w1: 720, glow: 0, bg: 0 });
+  let best = 0, bt = 0;
+  for (let i = 0; i <= 680; i++) { const t = i / 680, c = at(hyd, t), y = C.luminance(c.slice(0, 3)); if (y > best) { best = y; bt = t; } }
+  ok(Math.abs(380 + 340 * bt - 656.3) < 4 && at(hyd, bt)[0] > at(hyd, bt)[2], 'hydrogen brightest line is H-alpha red at ' + (380 + 340 * bt).toFixed(1));
+  const sky = mk('sky', { view: 'Sky: horizon → zenith', sun: 45, az: 180 });
+  ok(at(sky, 1)[2] > at(sky, 1)[0] + 0.1, 'zenith sky is blue');
+  const sun = mk('sky', { view: 'Sun disc: noon → sunset' });
+  ok(at(sun, 0.92)[0] > at(sun, 0.92)[2] + 0.1, 'low sun is reddened');
+  const wat = mk('water', { type: 'Tropical clear', bottom: 'White sand', depth: 30, dark: false });
+  ok(at(wat, 1)[2] > at(wat, 1)[0] + 0.2, 'deep clear water is blue');
+  const base = G.makeGradient([G.stop(0, [1, 0, 0]), G.stop(1, [0, 0, 1])]);
+  const steps = mk('banded', { src: 'Current gradient', pattern: 'steps', n: 8, shade: 0, soft: 0 }, 1, { base });
+  const cols = new Set(); for (let i = 0; i < 8; i++) cols.add(C.hex(at(steps, (i + 0.5) / 8).slice(0, 3)));
+  ok(cols.size === 8 && C.deltaE(at(steps, 0.01), at(steps, 0.12)) < 0.001, 'banded steps: 8 flat bands');
+  const rep = mk('banded', { src: 'Current gradient', pattern: 'repeat', n: 4, shade: 0, soft: 0, loop: false }, 1, { base });
+  ok(C.deltaE(at(rep, 0.001), [1, 0, 0]) < 0.02 && C.deltaE(at(rep, 0.2499), [0, 0, 1]) < 0.03 && C.deltaE(at(rep, 0.2501), [1, 0, 0]) < 0.03, 'banded repeat restarts the source each band');
+  const ph = mk('banded', { src: 'Hue cycle', pattern: 'steps', n: 4, shade: 0, phase: 0.25 });
+  const ph0 = mk('banded', { src: 'Hue cycle', pattern: 'steps', n: 4, shade: 0, phase: 0 });
+  ok(C.deltaE(at(ph, 0.1), at(ph0, 0.35)) < 0.02, 'banded phase shifts the pattern');
+  const gold = mk('metal', { metal: 'Gold', light: 'studio' });
+  let warm = 0; for (let i = 0; i <= 20; i++) { const c = at(gold, i / 20); if (c[0] > c[2] + 0.1) warm++; }
+  ok(warm > 10, 'gold is warm');
+  ok(JSON.stringify(mk('metal', {}, 9).stops) === JSON.stringify(mk('metal', {}, 9).stops), 'metal is deterministic per seed');
+  const fire = mk('material', { mat: 'Fire', vary: 0, detail: 0 });
+  ok(C.hex(at(fire, 0).slice(0, 3)) === '#000000' && C.deltaE(at(fire, 1), C.parseHex('#fff1a8').c) < 0.01, 'fire with no variation keeps its anchors');
+  ok(JSON.stringify(mk('material', { mat: 'Opal' }, 3).stops) !== JSON.stringify(mk('material', { mat: 'Opal' }, 4).stops), 'material re-roll changes it');
+  ok(mk('material', { mat: 'Marble', vary: 0.3 }).stops.some(st => C.luminance(st.c) < 0.45), 'marble has dark veins');
+  ok(mk('material', { mat: 'Opal', vary: 0.3 }).stops.some(st => C.srgbToOklch(st.c)[1] > 0.08), 'opal has colour flashes');
+  const nz = mk('noise', { detail: 20 });
+  ok(nz.stops.length <= 20 && nz.stops.length >= 4, 'noise detail caps stops');
+  ok(GENERATORS.findIndex(g => g.group === 'Physics') > GENERATORS.findIndex(g => g.group === 'Classic'), 'generators grouped');
+}
 // image extraction
 const W = 64, H = 32, px = new Uint8ClampedArray(W * H * 4);
 for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = (y * W + x) * 4; px[k] = x * 4; px[k + 1] = 255 - x * 4; px[k + 2] = y * 8; px[k + 3] = 255; }

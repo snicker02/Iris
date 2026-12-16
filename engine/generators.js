@@ -4,6 +4,8 @@ import {
 } from './color.js';
 import { makeGradient, stop } from './gradient.js';
 import { fromFunction, cosineColor, simplifyTo } from './analysis.js';
+import { EXTRA_GENERATORS, GROUP_ORDER } from './gen-extra.js';
+export { GROUP_ORDER };
 
 const R = (key, label, min, max, step, def) => ({ key, label, min, max, step, def, type: 'range' });
 const S = (key, label, options, def) => ({ key, label, options, def, type: 'select' });
@@ -24,7 +26,7 @@ export const COSINE_PRESETS = {
 
 export const GENERATORS = [
   {
-    id: 'cosine', name: 'Cosine (iq)',
+    id: 'cosine', group: 'Classic', name: 'Cosine (iq)',
     hint: 'a + b·cos(2π(c·t + d)) per channel — exported to GLSL as the exact formula.',
     params: [S('preset', 'Preset', ['—'].concat(Object.keys(COSINE_PRESETS)), '—')].concat(
       [['a', 'Offset a', 1, 0.5], ['b', 'Amplitude b', 1, 0.5], ['c', 'Frequency c', 3, 1], ['d', 'Phase d', 1, null]].flatMap(([k, lab, max, def]) =>
@@ -47,7 +49,7 @@ export const GENERATORS = [
     },
   },
   {
-    id: 'ramp', name: 'Perceptual ramp',
+    id: 'ramp', group: 'Classic', name: 'Perceptual ramp',
     hint: 'OKLCH sequential map with monotone lightness — safe for data, smooth for art.',
     params: [R('L0', 'Lightness start', 0, 1, 0.01, 0.15), R('L1', 'Lightness end', 0, 1, 0.01, 0.95),
       R('H0', 'Hue start', 0, 360, 1, 280), R('turns', 'Hue turns', -1.5, 1.5, 0.01, -0.45),
@@ -72,7 +74,7 @@ export const GENERATORS = [
     },
   },
   {
-    id: 'diverging', name: 'Diverging',
+    id: 'diverging', group: 'Classic', name: 'Diverging',
     hint: 'Two hues meeting at a neutral centre — equal lightness on both arms.',
     params: [R('HA', 'Hue left', 0, 360, 1, 255), R('HB', 'Hue right', 0, 360, 1, 25),
       R('Le', 'End lightness', 0.1, 0.8, 0.01, 0.42), R('Lc', 'Centre lightness', 0.5, 1, 0.01, 0.96),
@@ -91,7 +93,7 @@ export const GENERATORS = [
     },
   },
   {
-    id: 'harmony', name: 'Colour harmony',
+    id: 'harmony', group: 'Classic', name: 'Colour harmony',
     hint: 'Classic colour-wheel schemes, laid out with a lightness ramp.',
     params: [R('H', 'Base hue', 0, 360, 1, 200), S('scheme', 'Scheme', ['analogous', 'complementary', 'split', 'triadic', 'tetradic', 'monochrome'], 'triadic'),
       R('n', 'Colours', 2, 9, 1, 5), R('Llo', 'Lightness low', 0, 1, 0.01, 0.3), R('Lhi', 'Lightness high', 0, 1, 0.01, 0.85),
@@ -116,7 +118,7 @@ export const GENERATORS = [
     },
   },
   {
-    id: 'cubehelix', name: 'Cubehelix',
+    id: 'cubehelix', group: 'Classic', name: 'Cubehelix',
     hint: 'Dave Green (2011): a helix around the grey diagonal, lightness always increasing.',
     params: [R('s', 'Start colour', 0, 3, 0.01, 0.5), R('rot', 'Rotations', -3, 3, 0.01, -1.5), R('hue', 'Hue (saturation)', 0, 3, 0.01, 1.2),
       R('gam', 'Gamma', 0.3, 2.5, 0.01, 1), R('lo', 'Start lightness', 0, 1, 0.01, 0), R('hi', 'End lightness', 0, 1, 0.01, 1)],
@@ -130,7 +132,7 @@ export const GENERATORS = [
     random(r) { return { s: +(r() * 3).toFixed(2), rot: +between(r, -2.5, 2.5).toFixed(2), hue: +between(r, 0.6, 2).toFixed(2), gam: +between(r, 0.7, 1.3).toFixed(2), lo: +between(r, 0, 0.15).toFixed(2), hi: +between(r, 0.85, 1).toFixed(2) }; },
   },
   {
-    id: 'random', name: 'Random stops',
+    id: 'random', group: 'Random', seeded: true, name: 'Random stops',
     hint: 'Seeded random colours in a chosen style.',
     params: [R('n', 'Stops', 2, 16, 1, 6), S('style', 'Style', ['vivid', 'pastel', 'dark', 'earthy', 'neon', 'jewel', 'any'], 'vivid'),
       B('sortL', 'Sort by lightness', false), S('interp', 'Interpolation', ['linear', 'smooth', 'spline', 'step'], 'smooth')],
@@ -158,7 +160,7 @@ export const GENERATORS = [
     random(r) { return { n: 3 + Math.floor(r() * 6), style: pick(r, ['vivid', 'pastel', 'dark', 'earthy', 'neon', 'jewel']), sortL: r() < 0.4, interp: pick(r, ['linear', 'smooth', 'spline']) }; },
   },
   {
-    id: 'drift', name: 'OKLab drift',
+    id: 'drift', group: 'Random', seeded: true, name: 'OKLab drift',
     hint: 'A smoothed random walk through OKLab — organic, wandering palettes.',
     params: [R('n', 'Steps', 3, 24, 1, 9), R('step', 'Step size', 0.02, 0.3, 0.005, 0.12), R('L', 'Mean lightness', 0.1, 0.95, 0.01, 0.6),
       R('pull', 'Pull to grey', 0, 1, 0.01, 0.3)],
@@ -181,7 +183,7 @@ export const GENERATORS = [
     random(r) { return { n: 5 + Math.floor(r() * 10), step: +between(r, 0.06, 0.2).toFixed(3), L: +between(r, 0.35, 0.8).toFixed(2), pull: +between(r, 0.1, 0.6).toFixed(2) }; },
   },
   {
-    id: 'blackbody', name: 'Blackbody',
+    id: 'blackbody', group: 'Physics', name: 'Blackbody',
     hint: 'Planck radiator colours through the CIE 1931 observer — physically based heat.',
     params: [R('T0', 'Temp start (K)', 800, 12000, 50, 1000), R('T1', 'Temp end (K)', 800, 40000, 50, 12000),
       B('bright', 'Brightness ramp (glow)', true), B('log', 'Log temperature scale', true)],
@@ -198,7 +200,7 @@ export const GENERATORS = [
     random(r) { return { T0: 800 + Math.round(r() * 30) * 50, T1: 5000 + Math.round(r() * 200) * 50, bright: r() < 0.6, log: true }; },
   },
   {
-    id: 'spectrum', name: 'Spectrum',
+    id: 'spectrum', group: 'Physics', name: 'Spectrum',
     hint: 'Visible-light wavelengths through the CIE observer, desaturated into sRGB.',
     params: [R('w0', 'λ start (nm)', 380, 700, 1, 400), R('w1', 'λ end (nm)', 400, 780, 1, 700),
       R('sat', 'Saturation', 0, 1, 0.01, 0.9), B('taper', 'Fade at the ends', false)],
@@ -219,7 +221,7 @@ export const GENERATORS = [
     random(r) { const a = 380 + Math.round(r() * 150); return { w0: a, w1: Math.min(780, a + 120 + Math.round(r() * 200)), sat: +between(r, 0.6, 1).toFixed(2), taper: r() < 0.3 }; },
   },
   {
-    id: 'hsl', name: 'HSL sweep',
+    id: 'hsl', group: 'Classic', name: 'HSL sweep',
     hint: 'Old-school hue sweep (what most apps call a rainbow) — handy for retro looks.',
     params: [R('h0', 'Hue start', 0, 360, 1, 0), R('h1', 'Hue end', -720, 720, 1, 300), R('s', 'Saturation', 0, 1, 0.01, 1), R('l', 'Lightness', 0, 1, 0.01, 0.5)],
     make(P) {
@@ -228,6 +230,10 @@ export const GENERATORS = [
     random(r) { const h0 = Math.round(r() * 360); return { h0, h1: h0 + Math.round(between(r, 60, 400)), s: +between(r, 0.5, 1).toFixed(2), l: +between(r, 0.35, 0.65).toFixed(2) }; },
   },
 ];
+
+GENERATORS.push(...EXTRA_GENERATORS);
+// keep the menu grouped: stable sort by group order
+GENERATORS.sort((x, y) => GROUP_ORDER.indexOf(x.group) - GROUP_ORDER.indexOf(y.group));
 
 export function defaults(gen) { const P = {}; gen.params.forEach(p => (P[p.key] = p.def)); return P; }
 
