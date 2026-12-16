@@ -40,7 +40,7 @@ function start() {
   secs[secs.length - 1].append($('credit'));
   const sections = secs.map((s) => ({ id: s.dataset.tab, title: s.querySelector(':scope > h2').textContent.trim(), icon: ICONS[s.dataset.tab] || 'dot', el: s }));
   const kit = window.SnickerKit.create({
-    app: 'Iris', version: '2.0.0',
+    app: 'Iris', version: '2.0.1',
     viewer: $('view'),
     sections,
     presets: false,
