@@ -2,7 +2,8 @@
 """Iris — build the openly licensed collections in packs/ from their published sources.
 
     python3 -m pip install cmap numpy        # the scientific colormaps (cmap bundles every set below)
-    python3 tools/build-open-packs.py <uiGradients gradients.json> <webgradients.css>
+    python3 tools/build-open-packs.py [--sci] [--ui gradients.json] [--wg webgradients.css]
+                                      [--carto cartocolor/src/carto.js] [--coolhue coolhue.json]
     node tools/build-packs.mjs               # then: cross-pack duplicate pass + packs/index.json
 
 Sources and licences (credited in README.md):
@@ -15,6 +16,9 @@ Sources and licences (credited in README.md):
                                                                          → packs/sci-more.json
   * uiGradients — github.com/ghosh/uiGradients, MIT                     → packs/uigradients.json
   * WebGradients — itmeo, github.com/itmeo/webgradients, MIT           → packs/webgradients.json
+  * CARTOColors — CARTO, github.com/CartoDB/CartoColor (npm cartocolor), CC BY 4.0 → packs/cartocolors.json
+    (sequential, diverging and aggregation schemes at their largest size; qualitative sets are swatches, left out)
+  * CoolHue — Webkul, github.com/webkul/coolhue, MIT                    → packs/coolhue.json
 
 Left out: ColorBrewer (already in the Visions of Chaos design palettes), MATLAB and Tableau (licence unknown),
 categorical sets (separate swatches, not gradients), discrete/stepped variants, and the ten WebGradients that
@@ -128,6 +132,32 @@ def webgradients(path):
     pack('webgradients', 'WebGradients', 'itmeo', items)
     print('  skipped (layered / blend modes):', ', '.join(skipped))
 
+# ── CARTOColors: each scheme at its largest step count, evenly spaced ──
+def cartocolors(path):
+    js = Path(path).read_text()
+    items = []
+    for m in re.finditer(r'export const (\w+) = \{(.*?)\n\};', js, re.S):
+        name, body = m.group(1), m.group(2)
+        tags = re.search(r'tags:\s*\[([^\]]*)\]', body)
+        if not tags or 'qualitative' in tags.group(1): continue
+        sizes = {int(k): re.findall(r'#[0-9a-fA-F]{6}', v) for k, v in re.findall(r'(\d+):\s*\[(.*?)\]', body, re.S)}
+        cols = [hexrgb(c) for c in sizes[max(sizes)]]
+        kind = tags.group(1).replace('"', '').replace('quantitative', 'sequential')
+        items.append((f'{name} ({kind})', ramp([(i / (len(cols) - 1), c) for i, c in enumerate(cols)])))
+    pack('cartocolors', 'CARTOColors', 'CARTO', items)
+
+# ── CoolHue: two-colour gradients, unnamed upstream, so numbered in their published order ──
+def coolhue(path):
+    d = json.loads(Path(path).read_text())
+    items = [(f'CoolHue {i + 1:02d}', ramp([(0, hexrgb(a)), (1, hexrgb(b))])) for i, (a, b) in enumerate(d)]
+    pack('coolhue', 'CoolHue', 'Webkul', items)
+
 if __name__ == '__main__':
-    if len(sys.argv) != 3: sys.exit(__doc__)
-    scientific(); uigradients(sys.argv[1]); webgradients(sys.argv[2])
+    a = sys.argv[1:]
+    if not a: sys.exit(__doc__)
+    opt = lambda k: a[a.index(k) + 1] if k in a else None
+    if '--sci' in a: scientific()
+    if opt('--ui'): uigradients(opt('--ui'))
+    if opt('--wg'): webgradients(opt('--wg'))
+    if opt('--carto'): cartocolors(opt('--carto'))
+    if opt('--coolhue'): coolhue(opt('--coolhue'))

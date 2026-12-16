@@ -55,7 +55,7 @@ chroma (or the reverse), and mutations (a mix with a small hue turn and chroma c
 
 Your own gradients sit alongside them. Starring a built-in saves a copy.
 
-**Collections:** 13,421 gradients from community and open-licence packs, with full 256-colour fidelity:
+**Collections:** 13,508 gradients from community and open-licence packs, with full 256-colour fidelity:
 - **Lea Wiggins:** 1 of a Kind, 2014, Crystal, Eyecandy, Fave Gradients, Glass, Glitterato, Holographics, KPT, Madeira, Material Girl, Opals, Pigments of Imagination, Prizm, Reds, Saturated Multicolors, Visual Assault
 - **RK:** Alien Crypt, Gemstone, Neon Brite
 - **Jane:** Jane's Jux
@@ -77,6 +77,8 @@ Your own gradients sit alongside them. Starring a built-in saves a copy.
     each named with its source
 - **itmeo:** WebGradients (167 of the 180; the ones built from blend modes or layers aren't single gradients), MIT
 - **uiGradients community:** uiGradients, MIT
+- **CARTO:** CARTOColors (28 sequential, diverging and aggregation map schemes), CC BY 4.0
+- **Webkul:** CoolHue (59 two-colour gradients, numbered as published), MIT
 
 - **cpt-city** (J.J. Green's colour-gradient archive, <https://phillips.shef.ac.uk/pub/cpt-city/>): 6,204 gradients in 25
   packs — artist collections from Nevit Dilmen, Gacruxa, ElvenSword, J.J. Green, Blackheartedwolf, Peggy Jentoft, Meghan
@@ -89,7 +91,7 @@ Your own gradients sit alongside them. Starring a built-in saves a copy.
 The open-licence packs are rebuilt from their published sources with `tools/build-open-packs.py` (it lists every
 source and licence); ColorBrewer, MATLAB/Tableau (unknown licence) and categorical swatch sets are left out.
 
-Pick a collection from the dropdown, or choose **Everything** and search across all 13,498. **🎲 Random** (or the R key) opens a random gradient from whatever is listed: the chosen collection, narrowed by the search. Everything downloads all collections, about 13.5 MB, the first time you open it. Cards load as you scroll.
+Pick a collection from the dropdown, or choose **Everything** and search across all 13,585. **🎲 Random** (or the R key) opens a random gradient from whatever is listed: the chosen collection, narrowed by the search. Everything downloads all collections, about 13.6 MB, the first time you open it. Cards load as you scroll.
 **Sort** any listing by name, hue, lightness, contrast, colourfulness or newest saved. **Has colour…** keeps only
 gradients that pass close to a colour you pick (closest first). **≈ Similar** lists the 120 gradients from every
 collection that look most like the one you're editing — compared as 32 OKLab samples, forwards or reversed, with
@@ -199,6 +201,7 @@ no folder argument. The tests fail if `packs/iris-builtins.json` is out of sync.
 
 ## Changelog
 
+- **2.0.2** — Two more open-licence collections: **CARTOColors** (CARTO, CC BY 4.0) and **CoolHue** (Webkul, MIT), 87 gradients.
 - **2.0.1** — Survives GPU context loss: the preview rebuilds and re-uploads the gradient and image when the browser restores the context (common on phones after switching apps).
 - **2.0.0** — Desktop runs on snicker-kit, the shared snicker02 control system loaded from snicker02.github.io: a section rail on the left, each panel section is a floating palette beside the view (compact scrub fields, starred settings, search), and a standard top bar (Theme, Open, Export, Undo/Redo, Random, Reset, app buttons, Shelf, Fullscreen, Help). Export saves any width × height or a size preset as PNG, JPG or WebP. Phones use the kit's docked view with tabs, which replaces the app's own phone tabs. The gradient name, Save and ☆ sit in the top bar; the preview and the stop editor stay together in the view. Export (top bar) saves the preview at any size; the gradient formats (JSON, CSS, GLSL, palettes…) stay in the Export section.
 - **1.6.2** — 6,204 gradients from the **cpt-city** archive in 25 packs, with per-folder credits and licences (CREDITS-cpt-city.md). Shared client 1.2.1: browsers no longer keep a stale collection list — the index is revalidated on every visit and each collection file is cached under its size, so new or rebuilt collections show up straight away.
