@@ -201,6 +201,7 @@ no folder argument. The tests fail if `packs/iris-builtins.json` is out of sync.
 
 ## Changelog
 
+- **2.0.3** — From an image: up to **64 colours** (was 16), with faster k-means seeding; tonal map and row/column averages sample finely enough to use them all.
 - **2.0.2** — Two more open-licence collections: **CARTOColors** (CARTO, CC BY 4.0) and **CoolHue** (Webkul, MIT), 87 gradients.
 - **2.0.1** — Survives GPU context loss: the preview rebuilds and re-uploads the gradient and image when the browser restores the context (common on phones after switching apps).
 - **2.0.0** — Desktop runs on snicker-kit, the shared snicker02 control system loaded from snicker02.github.io: a section rail on the left, each panel section is a floating palette beside the view (compact scrub fields, starred settings, search), and a standard top bar (Theme, Open, Export, Undo/Redo, Random, Reset, app buttons, Shelf, Fullscreen, Help). Export saves any width × height or a size preset as PNG, JPG or WebP. Phones use the kit's docked view with tabs, which replaces the app's own phone tabs. The gradient name, Save and ☆ sit in the top bar; the preview and the stop editor stay together in the view. Export (top bar) saves the preview at any size; the gradient formats (JSON, CSS, GLSL, palettes…) stay in the Export section.

@@ -244,14 +244,14 @@ export function fromImage(px, w, h, method, n = 8, seed = 1) {
   }
   if (!S.length) return makeGradient([stop(0, [0, 0, 0]), stop(1, [1, 1, 1])], { name: 'Image' });
   if (method === 'row' || method === 'column') {
-    const B = 64, acc = Array.from({ length: B }, () => [0, 0, 0, 0]);
+    const B = 128, acc = Array.from({ length: B }, () => [0, 0, 0, 0]);   // enough slices for 64 colours
     S.forEach(s => { const b = Math.min(B - 1, Math.floor((method === 'row' ? s.x : s.y) * B)); acc[b][0] += s.lab[0]; acc[b][1] += s.lab[1]; acc[b][2] += s.lab[2]; acc[b][3]++; });
     const st = acc.map((a, i) => (a[3] ? stop(i / (B - 1), oklabToSrgb([a[0] / a[3], a[1] / a[3], a[2] / a[3]])) : null)).filter(Boolean);
     return simplifyTo(makeGradient(st, { name: 'Image ' + method }), n);
   }
   if (method === 'tones') {
     // average colour per lightness band — the image's own tonal map (ideal for gradient-mapping it back)
-    const B = 48, acc = Array.from({ length: B }, () => [0, 0, 0, 0]);
+    const B = 96, acc = Array.from({ length: B }, () => [0, 0, 0, 0]);   // enough bands for 64 colours
     S.forEach(s => { const b = Math.min(B - 1, Math.floor(clamp01(s.lab[0]) * B)); acc[b][0] += s.lab[0]; acc[b][1] += s.lab[1]; acc[b][2] += s.lab[2]; acc[b][3]++; });
     const st = [];
     acc.forEach((a, i) => { if (a[3] > 2) st.push(stop(i / (B - 1), oklabToSrgb([a[0] / a[3], a[1] / a[3], a[2] / a[3]]))); });
@@ -260,26 +260,34 @@ export function fromImage(px, w, h, method, n = 8, seed = 1) {
     st.forEach(s => (s.p = (s.p - p0) / Math.max(1e-6, p1 - p0)));
     return simplifyTo(makeGradient(st, { name: 'Image tones' }), n);
   }
-  // k-means++ in OKLab
-  const r = rng(seed), k = Math.max(2, Math.min(16, n));
+  // k-means++ in OKLab (up to 64 colours)
+  const r = rng(seed), k = Math.max(2, Math.min(64, n));
+  const dist = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
   const C = [S[Math.floor(r() * S.length)].lab.slice()];
-  const d2 = new Float64Array(S.length);
+  // each sample's distance to its nearest centre, updated against only the newest centre (O(samples × k), not × k²)
+  const d2 = new Float64Array(S.length).fill(Infinity);
   while (C.length < k) {
+    const last = C[C.length - 1];
     let sum = 0;
-    S.forEach((s, i) => { let m = Infinity; C.forEach(c => { const d = (s.lab[0] - c[0]) ** 2 + (s.lab[1] - c[1]) ** 2 + (s.lab[2] - c[2]) ** 2; if (d < m) m = d; }); d2[i] = m; sum += m; });
+    for (let i = 0; i < S.length; i++) { const d = dist(S[i].lab, last); if (d < d2[i]) d2[i] = d; sum += d2[i]; }
+    if (sum <= 1e-12) break;   // fewer distinct colours in the image than asked for
     let u = r() * sum, j = 0;
     while (j < S.length - 1 && (u -= d2[j]) > 0) j++;
     C.push(S[j].lab.slice());
   }
-  const cnt = new Array(k).fill(0);
-  for (let it = 0; it < 14; it++) {
+  const cnt = new Array(C.length).fill(0), own = new Int32Array(S.length).fill(-1);
+  for (let it = 0; it < 20; it++) {
     const acc = C.map(() => [0, 0, 0, 0]);
-    S.forEach(s => {
+    let moved = 0;
+    for (let i = 0; i < S.length; i++) {
+      const s = S[i];
       let bi = 0, bd = Infinity;
-      C.forEach((c, ci) => { const d = (s.lab[0] - c[0]) ** 2 + (s.lab[1] - c[1]) ** 2 + (s.lab[2] - c[2]) ** 2; if (d < bd) { bd = d; bi = ci; } });
+      for (let ci = 0; ci < C.length; ci++) { const d = dist(s.lab, C[ci]); if (d < bd) { bd = d; bi = ci; } }
+      if (own[i] !== bi) { own[i] = bi; moved++; }
       acc[bi][0] += s.lab[0]; acc[bi][1] += s.lab[1]; acc[bi][2] += s.lab[2]; acc[bi][3]++;
-    });
+    }
     acc.forEach((a, i) => { if (a[3]) C[i] = [a[0] / a[3], a[1] / a[3], a[2] / a[3]]; cnt[i] = a[3]; });
+    if (moved === 0) break;   // settled
   }
   let cl = C.map((c, i) => ({ lab: c, n: cnt[i] })).filter(c => c.n > 0);
   if (method === 'kmeans-hue') cl.sort((a, b) => Math.atan2(a.lab[2], a.lab[1]) - Math.atan2(b.lab[2], b.lab[1]));
