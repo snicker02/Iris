@@ -34,9 +34,23 @@ lightness and contrast in OKLCH.
 - Cubehelix (Green 2011)
 - Seeded random styles
 - OKLab drift walks
-- Blackbody (Planck through the CIE 1931 observer)
-- Visible spectrum
 - Retro HSL sweeps
+- **Noise gradient** — fractal noise steering hue, lightness and chroma; chaos, octaves, grain, max stops
+- **Physics colours**
+  - Blackbody (Planck through the CIE 1931 observer)
+  - Visible spectrum
+  - Thin film — soap bubble, oil on water, oxide on metal, coating on glass (two-beam interference by thickness and angle)
+  - Emission & absorption lines — hydrogen, helium, neon, sodium, mercury, argon, aurora oxygen and nitrogen, Fraunhofer lines in sunlight
+  - Sky & sunlight — Rayleigh + haze scattering with ozone: horizon → zenith, overhead day → dusk, sun disc noon → sunset
+  - Water depth — six water types (clear tropical to peat) over sand, white sand or rock
+- **Banded / cyclic** — repeat, mirror, steps or alternating bands (2–64) of the current gradient, a hue cycle or light/dark;
+  edge softness, shading inside each band, phase, seamless loop. Made for deep fractal zooms.
+- **Metallic & specular** — gold, silver, copper, rose gold, brass, bronze, aluminium, platinum, chrome, titanium,
+  gunmetal, bismuth oxide and anodised titanium under studio, horizon or brushed lighting, with Fresnel rims
+- **Natural materials** — fire, lava, ice, ocean depth, forest, autumn, desert dusk, nebula, aurora, smoke, amethyst,
+  sandstone, rust, malachite, marble, green marble, opal; variation, texture, softness
+
+Generators are grouped in the Method menu. Seeded ones (random, drift, noise, metal, materials) have a 🔁 **Re-roll** button.
 
 **Variations** shows nine random takes on the current method.
 
@@ -201,6 +215,7 @@ no folder argument. The tests fail if `packs/iris-builtins.json` is out of sync.
 
 ## Changelog
 
+- **2.1.0** — New generators: Thin film, Emission & absorption lines, Sky & sunlight, Water depth, Banded / cyclic, Metallic & specular, Noise gradient and Natural materials. The Method menu is grouped; seeded generators get a Re-roll button.
 - **2.0.3** — From an image: up to **64 colours** (was 16), with faster k-means seeding; tonal map and row/column averages sample finely enough to use them all.
 - **2.0.2** — Two more open-licence collections: **CARTOColors** (CARTO, CC BY 4.0) and **CoolHue** (Webkul, MIT), 87 gradients.
 - **2.0.1** — Survives GPU context loss: the preview rebuilds and re-uploads the gradient and image when the browser restores the context (common on phones after switching apps).
