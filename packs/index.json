@@ -289,6 +289,13 @@
    "bytes": 107530
   },
   {
+   "slug": "cartocolors",
+   "name": "CARTOColors",
+   "author": "CARTO",
+   "count": 28,
+   "bytes": 29493
+  },
+  {
    "slug": "webgradients",
    "name": "WebGradients",
    "author": "itmeo",
@@ -301,6 +308,13 @@
    "author": "uiGradients community",
    "count": 371,
    "bytes": 386451
+  },
+  {
+   "slug": "coolhue",
+   "name": "CoolHue",
+   "author": "Webkul",
+   "count": 59,
+   "bytes": 61541
   },
   {
    "slug": "voc-carr",
